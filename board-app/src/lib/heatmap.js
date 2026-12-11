@@ -32,7 +32,7 @@ export function problemsOnPhoto(problems, photoUrl) {
   return problems.filter((p) => p.photo_url === photoUrl);
 }
 
-const newSpot = (face) => ({ sumX: 0, sumY: 0, marks: 0, ids: new Set(), face });
+const newSpot = (face, key) => ({ sumX: 0, sumY: 0, marks: 0, ids: new Set(), face, key });
 
 function addMark(spot, hold, problemId) {
   spot.sumX += hold.x;
@@ -84,7 +84,9 @@ function mergeDrifted(spots, aspect, radius) {
 export function heatSpots(problems, photoUrl, aspect, radius = MERGE_RADIUS) {
   const spots = [];
   const sides = new Map();
-  for (const problem of [...problemsOnPhoto(problems, photoUrl)].sort(oldestFirst)) {
+  const ordered = [...problemsOnPhoto(problems, photoUrl)].sort(oldestFirst);
+  const rank = new Map(ordered.map((p, i) => [p.id, i]));
+  for (const problem of ordered) {
     for (const hold of problem.holds) {
       if (!HAND_TYPES.has(hold.type)) continue;
       let spot;
@@ -92,7 +94,7 @@ export function heatSpots(problems, photoUrl, aspect, radius = MERGE_RADIUS) {
         const key = `${hold.face.volumeId}|${hold.face.faceId}`;
         spot = sides.get(key);
         if (!spot) {
-          spot = newSpot(true);
+          spot = newSpot(true, `face:${key}`);
           sides.set(key, spot);
           spots.push(spot);
         }
@@ -107,5 +109,16 @@ export function heatSpots(problems, photoUrl, aspect, radius = MERGE_RADIUS) {
     }
   }
   mergeDrifted(spots, aspect, radius);
-  return spots.map((s) => ({ x: s.sumX / s.marks, y: s.sumY / s.marks, heat: s.ids.size, face: s.face }));
+  return spots.map((s) => {
+    const x = s.sumX / s.marks;
+    const y = s.sumY / s.marks;
+    return {
+      x,
+      y,
+      heat: s.ids.size,
+      face: s.face,
+      problemIds: [...s.ids].sort((a, b) => rank.get(a) - rank.get(b)),
+      key: s.key ?? `spot:${x.toFixed(4)},${y.toFixed(4)}`,
+    };
+  });
 }

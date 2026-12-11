@@ -58,7 +58,7 @@ describe('heatSpots', () => {
 
   it('ignores foot holds, including a volume side used as a foot', () => {
     const problems = [P('a', '2026-10-01T00:00:00Z', [H(0.2, 0.2, 'foot'), F('v1', 'top', 0.4, 0.4, 'foot'), H(0.6, 0.6)])];
-    expect(heatSpots(problems, 'photo-1', 1)).toEqual([{ x: 0.6, y: 0.6, heat: 1, face: false }]);
+    expect(heatSpots(problems, 'photo-1', 1)).toEqual([{ x: 0.6, y: 0.6, heat: 1, face: false, problemIds: ['a'], key: 'spot:0.6000,0.6000' }]);
   });
 
   it('groups volume sides by which side they are, not by distance', () => {
@@ -68,14 +68,14 @@ describe('heatSpots', () => {
     ];
     const spots = heatSpots(problems, 'photo-1', 1);
     expect(spots).toHaveLength(2);
-    expect(spots.find((s) => s.face)).toMatchObject({ heat: 2, y: 0.4 });
+    expect(spots.find((s) => s.face)).toMatchObject({ heat: 2, y: 0.4, key: 'face:v1|top', problemIds: ['a', 'b'] });
     expect(spots.find((s) => s.face).x).toBeCloseTo(0.41);
     expect(spots.find((s) => !s.face).heat).toBe(1);
   });
 
   it('leaves out problems marked on another photo', () => {
     const problems = [P('a', '2026-10-01T00:00:00Z', [H(0.5, 0.5)], 'photo-0'), P('b', '2026-10-02T00:00:00Z', [H(0.7, 0.7)])];
-    expect(heatSpots(problems, 'photo-1', 1)).toEqual([{ x: 0.7, y: 0.7, heat: 1, face: false }]);
+    expect(heatSpots(problems, 'photo-1', 1)).toEqual([{ x: 0.7, y: 0.7, heat: 1, face: false, problemIds: ['b'], key: 'spot:0.7000,0.7000' }]);
   });
 
   it('gives the same spots whatever order the problems arrive in', () => {
@@ -90,6 +90,17 @@ describe('heatSpots', () => {
     expect(spots.map((s) => s.heat)).toEqual([2, 1]);
     expect(spots[0].x).toBeCloseTo(0.5075);
     expect(spots[1].x).toBeCloseTo(0.53);
+  });
+});
+
+describe('heatSpots problemIds', () => {
+  it('lists the problems oldest first, even when a drifted group folds in later', () => {
+    const problems = [
+      P('c', '2026-10-03T00:00:00Z', [H(0.512, 0.5)]),
+      P('a', '2026-10-01T00:00:00Z', [H(0.5, 0.5)]),
+      P('b', '2026-10-02T00:00:00Z', [H(0.525, 0.5)]),
+    ];
+    expect(heatSpots(problems, 'photo-1', 1)[0].problemIds).toEqual(['a', 'b', 'c']);
   });
 });
 
