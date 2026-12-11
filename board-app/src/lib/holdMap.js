@@ -19,16 +19,16 @@ const oldestFirst = (a, b) => (
   a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0
 );
 
-// The outline a tap belongs to, in this order: the smallest shape that
-// contains it; else the shape whose edge is nearest, within TAP_SLOP; else the
-// smallest circle that contains it.
-export function holdForTap(outlines, tap, aspect) {
+// How a tap meets the outlines. `strict` is the outline that really contains
+// it: the smallest shape, else the smallest circle. `near` is the shape whose
+// edge is nearest, within TAP_SLOP, when nothing contains the tap.
+export function matchTap(outlines, tap, aspect) {
   let inside = null;
   let insideArea = Infinity;
-  let near = null;
-  let nearDist = Infinity;
   let circle = null;
   let circleArea = Infinity;
+  let near = null;
+  let nearDist = Infinity;
   for (const o of outlines) {
     if (o.outline.kind === 'shape') {
       if (outlineContains(o.outline, tap, aspect)) {
@@ -52,7 +52,16 @@ export function holdForTap(outlines, tap, aspect) {
       }
     }
   }
-  return inside ?? near ?? circle;
+  const strict = inside ?? circle;
+  return { strict, near: strict ? null : near };
+}
+
+// The outline a tap belongs to, in this order: the smallest shape that
+// contains it; else the smallest circle that contains it; else the shape
+// whose edge is nearest, within TAP_SLOP.
+export function holdForTap(outlines, tap, aspect) {
+  const { strict, near } = matchTap(outlines, tap, aspect);
+  return strict ?? near;
 }
 
 // Stand-in problems holding only the taps no outline covers, plus every
@@ -148,9 +157,14 @@ export function checkOutline(outline, problems, photoUrl, aspect) {
   return outlineArea(outline, aspect) > MAX_OUTLINE_AREA ? 'too-big' : 'ok';
 }
 
+// Every hand tap no outline strictly contains, busiest group first. A tap only
+// within slop of a shape is still here: the run decides whether it's a hold
+// of its own (see outlineToSave).
 export function tapsToMap(problems, photoUrl, outlines, aspect) {
-  const stand = uncoveredProblems(problems, photoUrl, outlines, aspect)
-    .map((p) => ({ ...p, holds: p.holds.filter(isHandTap) }));
+  const stand = problemsOnPhoto(problems, photoUrl).map((p) => ({
+    ...p,
+    holds: p.holds.filter((h) => isHandTap(h) && !matchTap(outlines, h, aspect).strict),
+  }));
   const groups = heatSpots(stand, photoUrl, aspect).map((g) => ({ ...g, taps: [] }));
   if (!groups.length) return [];
   for (const p of stand) {
@@ -173,10 +187,33 @@ export function tapsToMap(problems, photoUrl, outlines, aspect) {
     .flatMap(({ g }) => g.taps.sort((a, b) => a.d - b.d).map(({ x, y, problemId }) => ({ x, y, problemId })));
 }
 
+// Whether any hand tap belongs to no hold at all. Slop counts here: a stray
+// just off a shape that a run already looked at and skipped stays assigned to
+// that shape, so the button goes once a run finishes.
 export function needsMapping(problems, photoUrl, outlines, aspect) {
   return problemsOnPhoto(problems, photoUrl).some((p) => (
     p.holds.some((h) => isHandTap(h) && !holdForTap(outlines, h, aspect))
   ));
+}
+
+// One hold or two: the new outline's centre is inside the near shape, or the
+// near shape's centre is inside the new outline.
+function sameHold(outline, near, aspect) {
+  return outlineContains(near, outlineCentre(outline), aspect)
+    || outlineContains(outline, outlineCentre(near), aspect);
+}
+
+// What a write saves for a tap no outline strictly contains, given the
+// outline traced from its mask (or null) and the shape it's within slop of
+// (or null). Off a shape's edge, a missing outline means a stray tap and the
+// same hold means nothing new: both save nothing. Otherwise the outline, or a
+// circle when it's missing or fails the guards.
+export function outlineToSave(outline, near, tap, problems, photoUrl, aspect) {
+  if (near && (!outline || sameHold(outline, near.outline, aspect))) return null;
+  if (!outline || checkOutline(outline, problems, photoUrl, aspect) !== 'ok') {
+    return circleOutline(tap.x, tap.y, FALLBACK_RADIUS);
+  }
+  return outline;
 }
 
 export function outlinesForSavedHolds(holds, { problems, photoUrl, outlines, aspect, toOutline }) {
@@ -185,14 +222,11 @@ export function outlinesForSavedHolds(holds, { problems, photoUrl, outlines, asp
   const accepted = [];
   for (const hold of holds) {
     if (!isHandTap(hold) || !hold._mask) continue;
-    const covered = holdForTap(outlines, hold, aspect)
-      || holdForTap(accepted.map((outline, i) => ({ id: `__accepted${i}__`, outline })), hold, aspect);
-    if (covered) continue;
-    let outline = toOutline(hold._mask, hold);
-    if (!outline || checkOutline(outline, withSaved, photoUrl, aspect) !== 'ok') {
-      outline = circleOutline(hold.x, hold.y, FALLBACK_RADIUS);
-    }
-    accepted.push(outline);
+    const known = [...outlines, ...accepted.map((outline, i) => ({ id: `__accepted${i}__`, outline }))];
+    const { strict, near } = matchTap(known, hold, aspect);
+    if (strict) continue;
+    const outline = outlineToSave(toOutline(hold._mask, hold), near, hold, withSaved, photoUrl, aspect);
+    if (outline) accepted.push(outline);
   }
   return accepted;
 }

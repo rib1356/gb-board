@@ -4,7 +4,7 @@ import {
   outlinesForSavedHolds, splitOutline, problemsOnHold,
   MAX_OUTLINE_AREA, FALLBACK_RADIUS, PICK_RADIUS,
 } from './holdMap';
-import { circleOutline } from './outline';
+import { circleOutline, maskToOutline } from './outline';
 import { heatSpots } from './heatmap';
 
 const P = (id, created_at, holds, extra = {}) => ({ id, created_at, photo_url: 'photo-1', holds, ...extra });
@@ -56,9 +56,10 @@ describe('holdForTap', () => {
     const b = O('b', square(0.502, 0.4, 0.6, 0.5));
     expect(holdForTap([b, a], { x: 0.499, y: 0.45 }, 1).id).toBe('a');
   });
-  it('prefers a shape within slop over a circle that contains the tap', () => {
+  it('prefers a circle that contains the tap over a shape it is only within slop of', () => {
     const c = O('c', circleOutline(0.505, 0.45, 0.02));
-    expect(holdForTap([c, jug], { x: 0.504, y: 0.45 }, 1).id).toBe('jug');
+    expect(holdForTap([c, jug], { x: 0.504, y: 0.45 }, 1).id).toBe('c');
+    expect(holdForTap([jug, c], { x: 0.504, y: 0.45 }, 1).id).toBe('c');
   });
   it('still uses a containing circle when no shape is within slop', () => {
     const c = O('c', circleOutline(0.6, 0.45, 0.02));
@@ -103,8 +104,10 @@ describe('off-edge taps', () => {
     const spots = mapSpots(problems, 'photo-1', [jug], 1);
     expect(spots).toHaveLength(1);
     expect(spots[0]).toMatchObject({ key: 'hold:jug', heat: 2, problemIds: ['A', 'B'] });
-    expect(tapsToMap(problems, 'photo-1', [jug], 1)).toEqual([]);
     expect(needsMapping(problems, 'photo-1', [jug], 1)).toBe(false);
+  });
+  it('still hands a tap only within slop to the mapping run, which decides whether it is a new hold', () => {
+    expect(tapsToMap(problems, 'photo-1', [jug], 1)).toEqual([{ x: 0.504, y: 0.45, problemId: 'B' }]);
   });
 });
 
@@ -214,6 +217,57 @@ describe('outlinesForSavedHolds', () => {
     expect(run([{ ...H(0.3, 0.3), _mask: {} }, { ...H(0.305, 0.3), _mask: {} }], {
       problems: [P('other', '2026-10-01T00:00:00Z', [])],
     })).toHaveLength(1);
+  });
+});
+
+// A jug traced from px 400-499 and a separate crimp at px 502-508 on a
+// 1000 px mask: the crimp sits 0.003 off the jug's edge.
+const rectMask = (x0, x1, y0, y1, size = 1000) => {
+  const data = new Uint8Array(size * size);
+  for (let py = y0; py <= y1; py++) {
+    for (let px = x0; px <= x1; px++) data[py * size + px] = 1;
+  }
+  return { width: size, height: size, data };
+};
+const jugMask = rectMask(400, 499, 400, 499);
+const crimpMask = rectMask(502, 508, 440, 460);
+const tracedJug = O('jug', square(0.4005, 0.4005, 0.4995, 0.4995));
+const onTracedJug = [
+  P('A', '2026-10-01T00:00:00Z', [H(0.45, 0.45)]),
+  P('B', '2026-10-02T00:00:00Z', [H(0.452, 0.45)]),
+  P('C', '2026-10-03T00:00:00Z', [H(0.45, 0.452)]),
+];
+
+describe('outlinesForSavedHolds next to a mapped shape', () => {
+  const save = (holds, extra = {}) => outlinesForSavedHolds(holds, {
+    problems: onTracedJug, photoUrl: 'photo-1', outlines: [tracedJug], aspect: 1, toOutline: maskToOutline, ...extra,
+  });
+
+  it('outlines a crimp within slop of a mapped jug as its own hold', () => {
+    const crimpD = P('D', '2026-10-04T00:00:00Z', [H(0.5035, 0.45)]);
+    const made = save([{ ...H(0.5045, 0.45), _mask: crimpMask }], { problems: [...onTracedJug, crimpD] });
+    expect(made).toHaveLength(1);
+    expect(made[0].kind).toBe('shape');
+    const problems = [...onTracedJug, crimpD, P('E', '2026-10-05T00:00:00Z', [H(0.5045, 0.45)])];
+    const spots = mapSpots(problems, 'photo-1', [tracedJug, O('crimp', made[0])], 1);
+    expect(spots.map((s) => s.heat).sort()).toEqual([2, 3]);
+  });
+
+  it('skips a stray just off the jug whose mask misses it, with no circle', () => {
+    const stray = { ...H(0.5035, 0.47), _mask: jugMask };
+    expect(save([stray])).toEqual([]);
+    expect(holdForTap([tracedJug], stray, 1).id).toBe('jug');
+  });
+
+  it('skips a tap within slop whose new outline is the same hold', () => {
+    const short = O('short', square(0.4005, 0.4005, 0.4955, 0.4995));
+    expect(save([{ ...H(0.4985, 0.45), _mask: jugMask }], { outlines: [short] })).toEqual([]);
+    const sliver = O('sliver', square(0.47, 0.4005, 0.4955, 0.42));
+    expect(save([{ ...H(0.4985, 0.41), _mask: jugMask }], { outlines: [sliver] })).toEqual([]);
+  });
+
+  it('still skips a tap an outline strictly contains', () => {
+    expect(save([{ ...H(0.45, 0.45), _mask: crimpMask }])).toEqual([]);
   });
 });
 
