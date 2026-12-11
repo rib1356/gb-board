@@ -152,6 +152,26 @@ export function outlineContains(outline, point, aspect) {
   return inside;
 }
 
+// Shortest distance from a point to an outline's boundary, in photo-width
+// units with y scaled by aspect. A circle gives 0 anywhere inside it.
+export function outlineEdgeDistance(outline, point, aspect) {
+  if (outline.kind === 'circle') {
+    return Math.max(0, Math.hypot(point.x - outline.x, (point.y - outline.y) * aspect) - outline.r);
+  }
+  const pts = outline.points;
+  let best = Infinity;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const ax = pts[j][0];
+    const ay = pts[j][1] * aspect;
+    const dx = pts[i][0] - ax;
+    const dy = pts[i][1] * aspect - ay;
+    const len2 = dx * dx + dy * dy;
+    const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((point.x - ax) * dx + (point.y * aspect - ay) * dy) / len2));
+    best = Math.min(best, Math.hypot(point.x - (ax + t * dx), point.y * aspect - (ay + t * dy)));
+  }
+  return best;
+}
+
 // Share of the photo's area.
 export function outlineArea(outline, aspect) {
   if (outline.kind === 'circle') return (Math.PI * outline.r * outline.r) / aspect;

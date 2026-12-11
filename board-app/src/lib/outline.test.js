@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { maskToOutline, circleOutline, outlineContains, outlineArea, outlineCentre } from './outline.js';
+import { maskToOutline, circleOutline, outlineContains, outlineArea, outlineCentre, outlineEdgeDistance } from './outline.js';
 
 function makeMask(w, h, fill) {
   const data = new Uint8Array(w * h);
@@ -99,5 +99,26 @@ describe('outlineCentre', () => {
     const c = outlineCentre({ kind: 'shape', points: [[0, 0], [0.4, 0], [0.4, 0.2], [0, 0.2]] });
     expect(c.x).toBeCloseTo(0.2);
     expect(c.y).toBeCloseTo(0.1);
+  });
+});
+
+describe('outlineEdgeDistance', () => {
+  const sq = { kind: 'shape', points: [[0.4, 0.4], [0.5, 0.4], [0.5, 0.5], [0.4, 0.5]] };
+  it('measures to the nearest edge of a shape, scaling y by aspect', () => {
+    expect(outlineEdgeDistance(sq, { x: 0.504, y: 0.45 }, 0.8)).toBeCloseTo(0.004, 10);
+    expect(outlineEdgeDistance(sq, { x: 0.45, y: 0.505 }, 0.8)).toBeCloseTo(0.005 * 0.8, 10);
+  });
+  it('measures to the nearest corner past the end of an edge', () => {
+    expect(outlineEdgeDistance(sq, { x: 0.53, y: 0.54 }, 0.5)).toBeCloseTo(Math.hypot(0.03, 0.04 * 0.5), 10);
+  });
+  it('measures from a point inside to the nearest edge', () => {
+    expect(outlineEdgeDistance(sq, { x: 0.41, y: 0.45 }, 1)).toBeCloseTo(0.01, 10);
+  });
+  it('is the gap to the rim of a circle, and 0 inside', () => {
+    const c = circleOutline(0.5, 0.5, 0.02);
+    expect(outlineEdgeDistance(c, { x: 0.53, y: 0.5 }, 1.2)).toBeCloseTo(0.01, 10);
+    expect(outlineEdgeDistance(c, { x: 0.5, y: 0.53 }, 0.5)).toBe(0);
+    expect(outlineEdgeDistance(c, { x: 0.5, y: 0.6 }, 1.2)).toBeCloseTo(0.12 - 0.02, 10);
+    expect(outlineEdgeDistance(c, { x: 0.51, y: 0.5 }, 1)).toBe(0);
   });
 });

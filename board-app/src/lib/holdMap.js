@@ -3,12 +3,14 @@
 // Taps that no outline covers yet fall back to heatSpots' grouping.
 
 import { heatSpots, problemsOnPhoto, MERGE_RADIUS } from './heatmap';
-import { circleOutline, outlineContains, outlineArea, outlineCentre } from './outline';
+import { circleOutline, outlineContains, outlineEdgeDistance, outlineArea, outlineCentre } from './outline';
 import { gradeNumber, gradeOf } from './problemList';
 
 export const MAX_OUTLINE_AREA = 0.012;
 export const FALLBACK_RADIUS = MERGE_RADIUS;
 export const PICK_RADIUS = 0.03;
+// How far off a shape's edge a tap can land and still belong to it.
+export const TAP_SLOP = 0.006;
 
 const HAND_TYPES = new Set(['start', 'hold', 'finish']);
 const isHandTap = (h) => HAND_TYPES.has(h.type) && !h.face;
@@ -17,22 +19,40 @@ const oldestFirst = (a, b) => (
   a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0
 );
 
-// The outline a tap belongs to: a shape beats a circle, then the smaller area.
+// The outline a tap belongs to, in this order: the smallest shape that
+// contains it; else the shape whose edge is nearest, within TAP_SLOP; else the
+// smallest circle that contains it.
 export function holdForTap(outlines, tap, aspect) {
-  let best = null;
-  let bestArea = Infinity;
+  let inside = null;
+  let insideArea = Infinity;
+  let near = null;
+  let nearDist = Infinity;
+  let circle = null;
+  let circleArea = Infinity;
   for (const o of outlines) {
-    if (!outlineContains(o.outline, tap, aspect)) continue;
-    const area = outlineArea(o.outline, aspect);
-    const better = !best
-      || (o.outline.kind === 'shape' && best.outline.kind !== 'shape')
-      || (o.outline.kind === best.outline.kind && area < bestArea);
-    if (better) {
-      best = o;
-      bestArea = area;
+    if (o.outline.kind === 'shape') {
+      if (outlineContains(o.outline, tap, aspect)) {
+        const area = outlineArea(o.outline, aspect);
+        if (area < insideArea) {
+          inside = o;
+          insideArea = area;
+        }
+      } else {
+        const d = outlineEdgeDistance(o.outline, tap, aspect);
+        if (d <= TAP_SLOP && d < nearDist) {
+          near = o;
+          nearDist = d;
+        }
+      }
+    } else if (outlineContains(o.outline, tap, aspect)) {
+      const area = outlineArea(o.outline, aspect);
+      if (area < circleArea) {
+        circle = o;
+        circleArea = area;
+      }
     }
   }
-  return best;
+  return inside ?? near ?? circle;
 }
 
 // Stand-in problems holding only the taps no outline covers, plus every
@@ -106,16 +126,24 @@ function tapsInside(outline, problems, photoUrl, aspect) {
   const taps = [];
   for (const p of problemsOnPhoto(problems, photoUrl)) {
     for (const h of p.holds) {
-      if (isHandTap(h) && outlineContains(outline, h, aspect)) taps.push({ x: h.x, y: h.y, problemId: p.id });
+      if (isHandTap(h) && holdForTap([{ id: '__split__', outline }], h, aspect)) taps.push({ x: h.x, y: h.y, problemId: p.id });
     }
   }
   return taps;
 }
 
+// 'covers-two-holds' when one problem has two or more distinct holds inside
+// the outline (all its starts count as one, all its finishes as one, each
+// other hand tap as one), then 'too-big' past MAX_OUTLINE_AREA, else 'ok'.
+// Strict containment: slop is for assigning taps, not for this guard.
 export function checkOutline(outline, problems, photoUrl, aspect) {
   for (const p of problemsOnPhoto(problems, photoUrl)) {
-    const inside = p.holds.filter((h) => isHandTap(h) && outlineContains(outline, h, aspect));
-    if (inside.length >= 2) return 'covers-two-holds';
+    const holds = new Set();
+    p.holds.forEach((h, i) => {
+      if (!isHandTap(h) || !outlineContains(outline, h, aspect)) return;
+      holds.add(h.type === 'hold' ? i : h.type);
+    });
+    if (holds.size >= 2) return 'covers-two-holds';
   }
   return outlineArea(outline, aspect) > MAX_OUTLINE_AREA ? 'too-big' : 'ok';
 }
@@ -158,7 +186,7 @@ export function outlinesForSavedHolds(holds, { problems, photoUrl, outlines, asp
   for (const hold of holds) {
     if (!isHandTap(hold) || !hold._mask) continue;
     const covered = holdForTap(outlines, hold, aspect)
-      || accepted.some((o) => outlineContains(o, hold, aspect));
+      || holdForTap(accepted.map((outline, i) => ({ id: `__accepted${i}__`, outline })), hold, aspect);
     if (covered) continue;
     let outline = toOutline(hold._mask, hold);
     if (!outline || checkOutline(outline, withSaved, photoUrl, aspect) !== 'ok') {

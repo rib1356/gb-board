@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  holdForTap, mapSpots, pickHold, checkOutline, tapsToMap, needsMapping,
+  holdForTap, mapSpots, pickHold, checkOutline, tapsToMap, needsMapping, TAP_SLOP,
   outlinesForSavedHolds, splitOutline, problemsOnHold,
   MAX_OUTLINE_AREA, FALLBACK_RADIUS, PICK_RADIUS,
 } from './holdMap';
@@ -39,6 +39,31 @@ describe('holdForTap', () => {
   it('returns null when nothing contains the tap', () => {
     expect(holdForTap([jug], { x: 0.9, y: 0.9 }, 1)).toBeNull();
   });
+  it('takes a tap just off a shape edge, but not one past the slop', () => {
+    expect(TAP_SLOP).toBe(0.006);
+    expect(holdForTap([jug], { x: 0.504, y: 0.45 }, 1).id).toBe('jug');
+    expect(holdForTap([jug], { x: 0.508, y: 0.45 }, 1)).toBeNull();
+  });
+  it('picks the nearer edge when a tap is within slop of two shapes', () => {
+    const a = O('a', square(0.4, 0.4, 0.5, 0.5));
+    const b = O('b', square(0.5072, 0.4, 0.6, 0.5));
+    expect(holdForTap([a, b], { x: 0.5035, y: 0.45 }, 1).id).toBe('a');
+    expect(holdForTap([b, a], { x: 0.5035, y: 0.45 }, 1).id).toBe('a');
+    expect(holdForTap([a, b], { x: 0.5045, y: 0.45 }, 1).id).toBe('b');
+  });
+  it('prefers a shape that contains the tap over one within slop', () => {
+    const a = O('a', square(0.4, 0.4, 0.5, 0.5));
+    const b = O('b', square(0.502, 0.4, 0.6, 0.5));
+    expect(holdForTap([b, a], { x: 0.499, y: 0.45 }, 1).id).toBe('a');
+  });
+  it('prefers a shape within slop over a circle that contains the tap', () => {
+    const c = O('c', circleOutline(0.505, 0.45, 0.02));
+    expect(holdForTap([c, jug], { x: 0.504, y: 0.45 }, 1).id).toBe('jug');
+  });
+  it('still uses a containing circle when no shape is within slop', () => {
+    const c = O('c', circleOutline(0.6, 0.45, 0.02));
+    expect(holdForTap([c, jug], { x: 0.6, y: 0.45 }, 1).id).toBe('c');
+  });
 });
 
 describe('mapSpots', () => {
@@ -66,6 +91,20 @@ describe('mapSpots', () => {
     const spots = mapSpots(problems, 'photo-1', [jug], 1);
     expect(spots.map((s) => s.key).sort()).toEqual(['hold:jug', 'spot:0.8000,0.8000']);
     expect(spots.find((s) => s.key.startsWith('spot'))).toMatchObject({ outlineId: null, heat: 1 });
+  });
+});
+
+describe('off-edge taps', () => {
+  const problems = [
+    P('A', '2026-10-01T00:00:00Z', [H(0.45, 0.45)]),
+    P('B', '2026-10-02T00:00:00Z', [H(0.504, 0.45)]),
+  ];
+  it('counts a tap just off a shape edge on that hold', () => {
+    const spots = mapSpots(problems, 'photo-1', [jug], 1);
+    expect(spots).toHaveLength(1);
+    expect(spots[0]).toMatchObject({ key: 'hold:jug', heat: 2, problemIds: ['A', 'B'] });
+    expect(tapsToMap(problems, 'photo-1', [jug], 1)).toEqual([]);
+    expect(needsMapping(problems, 'photo-1', [jug], 1)).toBe(false);
   });
 });
 
@@ -101,6 +140,20 @@ describe('checkOutline', () => {
   });
   it('passes a jug-sized outline', () => {
     expect(checkOutline(jug.outline, jugProblems, 'photo-1', 1)).toBe('ok');
+  });
+  it('treats two finish taps of one problem as one hold', () => {
+    const p = [P('F', '2026-10-01T00:00:00Z', [H(0.41, 0.41, 'finish'), H(0.44, 0.44, 'finish')])];
+    expect(checkOutline(jug.outline, p, 'photo-1', 1)).toBe('ok');
+  });
+  it('treats two start taps of one problem as one hold', () => {
+    const p = [P('S', '2026-10-01T00:00:00Z', [H(0.41, 0.41, 'start'), H(0.44, 0.44, 'start')])];
+    expect(checkOutline(jug.outline, p, 'photo-1', 1)).toBe('ok');
+  });
+  it('flags start+hold, start+finish and hold+hold', () => {
+    const two = (a, b) => [P('X', '2026-10-01T00:00:00Z', [H(0.41, 0.41, a), H(0.44, 0.44, b)])];
+    expect(checkOutline(jug.outline, two('start', 'hold'), 'photo-1', 1)).toBe('covers-two-holds');
+    expect(checkOutline(jug.outline, two('start', 'finish'), 'photo-1', 1)).toBe('covers-two-holds');
+    expect(checkOutline(jug.outline, two('hold', 'hold'), 'photo-1', 1)).toBe('covers-two-holds');
   });
   it('lets different problems share a hold', () => {
     expect(checkOutline(small.outline, neighbourProblems, 'photo-1', 1)).toBe('ok');
