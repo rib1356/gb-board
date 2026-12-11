@@ -152,6 +152,19 @@ export async function updateProblem(id, { name, grade, setter, notes, holds }) {
   return data;
 }
 
+// Sets a problem's grade and touches nothing else, so a stale copy of its
+// name, setter or notes can't overwrite an edit made elsewhere.
+export async function setProblemGrade(id, grade) {
+  const { data, error } = await supabase
+    .from('problems')
+    .update({ grade })
+    .eq('id', id)
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
+}
+
 export async function listClimbers() {
   const { data, error } = await supabase
     .from('climbers')
