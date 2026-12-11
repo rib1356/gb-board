@@ -367,8 +367,23 @@ export async function deleteWarmupSession(id) {
   if (error) throw error;
 }
 
+// An outline the hold map can draw and test: a circle with a real centre and
+// radius, or a shape of three or more real points.
+function usableOutline(o) {
+  if (!o || typeof o !== 'object') return false;
+  const finite = Number.isFinite;
+  if (o.kind === 'circle') return finite(o.x) && finite(o.y) && finite(o.r) && o.r > 0;
+  if (o.kind === 'shape') {
+    return Array.isArray(o.points) && o.points.length >= 3
+      && o.points.every((p) => Array.isArray(p) && finite(p[0]) && finite(p[1]));
+  }
+  return false;
+}
+
 // Hold outlines drawn on one wall photo, oldest first. A hold is just a shape
 // in photo fractions; which problems use it is worked out when the map is read.
+// Anyone can write this table, so a row the map can't use is left out rather
+// than allowed to break Stats.
 export async function listHolds(boardId, photoUrl) {
   const { data, error } = await supabase
     .from('holds')
@@ -378,7 +393,7 @@ export async function listHolds(boardId, photoUrl) {
     .order('created_at', { ascending: true })
     .order('id', { ascending: true });
   if (error) throw error;
-  return data;
+  return (data ?? []).filter((row) => usableOutline(row?.outline));
 }
 
 export async function addHold(boardId, photoUrl, outline) {

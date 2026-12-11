@@ -758,6 +758,31 @@ describe('listHolds', () => {
     mocks.supabase.from.mockReturnValue(chain({ data: null, error: new Error('nope') }));
     await expect(listHolds('b1', 'photo.jpg')).rejects.toThrow('nope');
   });
+
+  it('drops rows whose outline it cannot use, since anyone can write the table', async () => {
+    const good = [
+      { id: 'c', outline: { kind: 'circle', x: 0.5, y: 0.5, r: 0.02 } },
+      { id: 's', outline: { kind: 'shape', points: [[0.1, 0.1], [0.2, 0.1], [0.2, 0.2]] } },
+    ];
+    const bad = [
+      null,
+      { id: 'b1', outline: null },
+      { id: 'b2', outline: 'circle' },
+      { id: 'b3', outline: { kind: 'circle', x: 0.5, y: 0.5, r: 0 } },
+      { id: 'b4', outline: { kind: 'circle', x: 0.5, y: 0.5, r: -0.02 } },
+      { id: 'b5', outline: { kind: 'circle', x: 0.5, y: null, r: 0.02 } },
+      { id: 'b6', outline: { kind: 'circle', x: '0.5', y: 0.5, r: 0.02 } },
+      { id: 'b7', outline: { kind: 'circle', x: 0.5, y: 0.5, r: Infinity } },
+      { id: 'b8', outline: { kind: 'shape', points: [[0.1, 0.1], [0.2, 0.1]] } },
+      { id: 'b9', outline: { kind: 'shape', points: [[0.1, 0.1], [0.2, null], [0.2, 0.2]] } },
+      { id: 'b10', outline: { kind: 'shape', points: [[0.1, 0.1], [0.2], [0.2, 0.2]] } },
+      { id: 'b11', outline: { kind: 'shape', points: [{ x: 0.1, y: 0.1 }, [0.2, 0.1], [0.2, 0.2]] } },
+      { id: 'b12', outline: { kind: 'shape', points: null } },
+      { id: 'b13', outline: { kind: 'blob', points: [[0.1, 0.1], [0.2, 0.1], [0.2, 0.2]] } },
+    ];
+    mocks.supabase.from.mockReturnValue(chain({ data: [good[0], ...bad, good[1]], error: null }));
+    expect(await listHolds('b1', 'photo.jpg')).toEqual(good);
+  });
 });
 
 describe('addHold', () => {
