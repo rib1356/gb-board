@@ -47,12 +47,12 @@ describe('maskToOutline', () => {
 
   it('gives null for a 1-pixel blob', () => {
     const mask = makeMask(40, 40, (x, y) => x === 10 && y === 10);
-    expect(maskToOutline(mask, { x: 0.275, y: 0.275 })).toBeNull();
+    expect(maskToOutline(mask, { x: 0.2625, y: 0.2625 })).toBeNull();
   });
 
   it('gives null for a 2-pixel blob', () => {
     const mask = makeMask(40, 40, (x, y) => y === 10 && (x === 10 || x === 11));
-    expect(maskToOutline(mask, { x: 0.275, y: 0.275 })).toBeNull();
+    expect(maskToOutline(mask, { x: 0.2625, y: 0.2625 })).toBeNull();
   });
 
   it('never returns a shape that misses a tap on the blob edge', () => {
