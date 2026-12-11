@@ -34,6 +34,10 @@ import {
   listWarmupSessions,
   createWarmupSession,
   deleteWarmupSession,
+  listHolds,
+  addHold,
+  deleteHold,
+  listPhotoProblems,
 } from './board';
 
 function chain(result) {
@@ -733,5 +737,79 @@ describe('removeProjectSession', () => {
   it('throws when the delete fails', async () => {
     mocks.supabase.from.mockReturnValue(chain({ error: new Error('nope') }));
     await expect(removeProjectSession('p1', 'Rob', '2026-11-25')).rejects.toThrow('nope');
+  });
+});
+
+describe('listHolds', () => {
+  it("lists the board's holds on that photo, oldest first", async () => {
+    const rows = [{ id: 'h1', outline: { kind: 'circle', x: 0.5, y: 0.5, r: 0.02 } }];
+    const c = chain({ data: rows, error: null });
+    mocks.supabase.from.mockReturnValue(c);
+    expect(await listHolds('b1', 'photo.jpg')).toEqual(rows);
+    expect(mocks.supabase.from).toHaveBeenCalledWith('holds');
+    expect(c.select).toHaveBeenCalledWith('id, outline');
+    expect(c.eq).toHaveBeenCalledWith('board_id', 'b1');
+    expect(c.eq).toHaveBeenCalledWith('photo_url', 'photo.jpg');
+    expect(c.order).toHaveBeenNthCalledWith(1, 'created_at', { ascending: true });
+    expect(c.order).toHaveBeenNthCalledWith(2, 'id', { ascending: true });
+  });
+
+  it('throws when the query fails', async () => {
+    mocks.supabase.from.mockReturnValue(chain({ data: null, error: new Error('nope') }));
+    await expect(listHolds('b1', 'photo.jpg')).rejects.toThrow('nope');
+  });
+});
+
+describe('addHold', () => {
+  it('inserts the outline on the board and photo, and returns the new row', async () => {
+    const outline = { kind: 'shape', points: [[0.1, 0.1], [0.2, 0.1], [0.2, 0.2]] };
+    const c = chain({ data: { id: 'h1', outline }, error: null });
+    mocks.supabase.from.mockReturnValue(c);
+    expect(await addHold('b1', 'photo.jpg', outline)).toEqual({ id: 'h1', outline });
+    expect(mocks.supabase.from).toHaveBeenCalledWith('holds');
+    expect(c.insert).toHaveBeenCalledWith({ board_id: 'b1', photo_url: 'photo.jpg', outline });
+    expect(c.select).toHaveBeenCalledWith('id, outline');
+    expect(c.single).toHaveBeenCalled();
+  });
+
+  it('throws when the insert fails', async () => {
+    mocks.supabase.from.mockReturnValue(chain({ data: null, error: new Error('nope') }));
+    await expect(addHold('b1', 'photo.jpg', {})).rejects.toThrow('nope');
+  });
+});
+
+describe('deleteHold', () => {
+  it('deletes a hold by id', async () => {
+    const c = chain({ error: null });
+    mocks.supabase.from.mockReturnValue(c);
+    await deleteHold('h1');
+    expect(mocks.supabase.from).toHaveBeenCalledWith('holds');
+    expect(c.delete).toHaveBeenCalled();
+    expect(c.eq).toHaveBeenCalledWith('id', 'h1');
+  });
+
+  it('throws when the delete fails', async () => {
+    mocks.supabase.from.mockReturnValue(chain({ error: new Error('nope') }));
+    await expect(deleteHold('h1')).rejects.toThrow('nope');
+  });
+});
+
+describe('listPhotoProblems', () => {
+  it("lists the board's problems on that photo, deleted ones included", async () => {
+    const rows = [{ id: 'p1', holds: [], created_at: 't', photo_url: 'photo.jpg', deleted_at: 'd' }];
+    const c = chain({ data: rows, error: null });
+    mocks.supabase.from.mockReturnValue(c);
+    expect(await listPhotoProblems('b1', 'photo.jpg')).toEqual(rows);
+    expect(mocks.supabase.from).toHaveBeenCalledWith('problems');
+    expect(c.select).toHaveBeenCalledWith('id, holds, created_at, photo_url, deleted_at');
+    expect(c.eq).toHaveBeenCalledWith('board_id', 'b1');
+    expect(c.eq).toHaveBeenCalledWith('photo_url', 'photo.jpg');
+    expect(c.is).not.toHaveBeenCalled();
+    expect(c.order).toHaveBeenCalledWith('created_at', { ascending: true });
+  });
+
+  it('throws when the query fails', async () => {
+    mocks.supabase.from.mockReturnValue(chain({ data: null, error: new Error('nope') }));
+    await expect(listPhotoProblems('b1', 'photo.jpg')).rejects.toThrow('nope');
   });
 });

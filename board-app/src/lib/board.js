@@ -366,3 +366,45 @@ export async function deleteWarmupSession(id) {
   const { error } = await supabase.from('warmup_sessions').delete().eq('id', id);
   if (error) throw error;
 }
+
+// Hold outlines drawn on one wall photo, oldest first. A hold is just a shape
+// in photo fractions; which problems use it is worked out when the map is read.
+export async function listHolds(boardId, photoUrl) {
+  const { data, error } = await supabase
+    .from('holds')
+    .select('id, outline')
+    .eq('board_id', boardId)
+    .eq('photo_url', photoUrl)
+    .order('created_at', { ascending: true })
+    .order('id', { ascending: true });
+  if (error) throw error;
+  return data;
+}
+
+export async function addHold(boardId, photoUrl, outline) {
+  const { data, error } = await supabase
+    .from('holds')
+    .insert({ board_id: boardId, photo_url: photoUrl, outline })
+    .select('id, outline')
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+export async function deleteHold(id) {
+  const { error } = await supabase.from('holds').delete().eq('id', id);
+  if (error) throw error;
+}
+
+// Every problem set on this photo, deleted ones too: a deleted problem still
+// counts when working out which holds the wall has used.
+export async function listPhotoProblems(boardId, photoUrl) {
+  const { data, error } = await supabase
+    .from('problems')
+    .select('id, holds, created_at, photo_url, deleted_at')
+    .eq('board_id', boardId)
+    .eq('photo_url', photoUrl)
+    .order('created_at', { ascending: true });
+  if (error) throw error;
+  return data;
+}
