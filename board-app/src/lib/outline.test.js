@@ -40,12 +40,28 @@ describe('maskToOutline', () => {
     expect(maskToOutline(makeMask(50, 50, () => false), { x: 0.5, y: 0.5 })).toBeNull();
   });
 
-  it('snaps a tap just outside a blob to that blob', () => {
+  it('gives null for a tap on an unset pixel next to a blob', () => {
     const mask = makeMask(100, 80, rect(20, 59, 10, 49));
-    // tap pixel x=16 (3 px left of the blob), y=30
-    const o = maskToOutline(mask, { x: 0.165, y: 0.375 });
-    expect(o.kind).toBe('shape');
-    expect(outlineContains(o, { x: 0.4, y: 0.375 }, 0.8)).toBe(true);
+    expect(maskToOutline(mask, { x: 0.165, y: 0.375 })).toBeNull();
+  });
+
+  it('gives null for a 1-pixel blob', () => {
+    const mask = makeMask(40, 40, (x, y) => x === 10 && y === 10);
+    expect(maskToOutline(mask, { x: 0.275, y: 0.275 })).toBeNull();
+  });
+
+  it('gives null for a 2-pixel blob', () => {
+    const mask = makeMask(40, 40, (x, y) => y === 10 && (x === 10 || x === 11));
+    expect(maskToOutline(mask, { x: 0.275, y: 0.275 })).toBeNull();
+  });
+
+  it('never returns a shape that misses a tap on the blob edge', () => {
+    const mask = makeMask(100, 80, rect(20, 59, 10, 49));
+    for (const [px, py] of [[20, 10], [59, 10], [20, 49], [59, 49], [20, 30], [40, 10]]) {
+      const tap = { x: (px + 0.5) / 100, y: (py + 0.5) / 80 };
+      const o = maskToOutline(mask, tap);
+      if (o) expect(outlineContains(o, tap, 0.8)).toBe(true);
+    }
   });
 
   it('gives null when nothing is within 10 px', () => {

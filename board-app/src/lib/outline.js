@@ -3,7 +3,6 @@
 // photo fractions. Aspect is photo height / width, as in heatmap.js, so
 // distances use Math.hypot(dx, dy * aspect).
 
-const SNAP_PX = 10;
 const START_EPSILON = 1.5;
 const MAX_POINTS = 80;
 
@@ -11,25 +10,14 @@ export function circleOutline(x, y, r) {
   return { kind: 'circle', x, y, r };
 }
 
-// Pixels of the 4-connected blob holding the tap, or the nearest set pixel
-// within SNAP_PX when the tap lands just outside it.
+// Pixels of the 4-connected blob under the tap, or null when the tap is on an
+// unset pixel. A tap only belongs to a hold it lands inside, so no snapping.
 function blobAtTap(mask, tap) {
   const { width, height, data } = mask;
   const tx = Math.min(width - 1, Math.max(0, Math.floor(tap.x * width)));
   const ty = Math.min(height - 1, Math.max(0, Math.floor(tap.y * height)));
-  let seed = -1;
-  if (data[ty * width + tx]) seed = ty * width + tx;
-  else {
-    let best = SNAP_PX * SNAP_PX + 1;
-    for (let y = Math.max(0, ty - SNAP_PX); y <= Math.min(height - 1, ty + SNAP_PX); y++) {
-      for (let x = Math.max(0, tx - SNAP_PX); x <= Math.min(width - 1, tx + SNAP_PX); x++) {
-        if (!data[y * width + x]) continue;
-        const d = (x - tx) ** 2 + (y - ty) ** 2;
-        if (d < best) { best = d; seed = y * width + x; }
-      }
-    }
-  }
-  if (seed < 0) return null;
+  const seed = ty * width + tx;
+  if (!data[seed]) return null;
   const blob = new Uint8Array(width * height);
   const stack = [seed];
   blob[seed] = 1;
@@ -139,10 +127,13 @@ export function maskToOutline(mask, tap) {
     eps *= 1.25;
     simple = simplifyRing(ring, eps);
   }
-  return {
+  if (simple.length < 3) return null;
+  const outline = {
     kind: 'shape',
     points: simple.map(([px, py]) => [(px + 0.5) / width, (py + 0.5) / height]),
   };
+  // An outline that misses its own tap would leave that tap uncovered.
+  return outlineContains(outline, tap, 1) ? outline : null;
 }
 
 export function outlineContains(outline, point, aspect) {
