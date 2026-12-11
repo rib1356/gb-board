@@ -30,7 +30,7 @@ function Highlight({ spot, aspect }) {
 
 export default function Heatmap({
   problems, photoUrl, outlines = NO_OUTLINES, pickedPoint = null,
-  onPickPoint = () => {}, onOpenProblem = () => {}, onSplitHold = () => {}, onMapHolds = () => Promise.resolve(),
+  onPickPoint = () => {}, onOpenProblem = () => {}, onSplitHold = () => {}, onMapHolds = () => Promise.resolve(), holdsLoaded = true,
 }) {
   const [aspect, setAspect] = useState(null); // photo height / width, once loaded
   const uid = useId().replace(/:/g, '');
@@ -45,7 +45,7 @@ export default function Heatmap({
     () => (aspect && pickedPoint ? pickHold(pickedPoint, spots, outlineList, aspect) : null),
     [aspect, pickedPoint, spots, outlineList],
   );
-  const mapNeeded = aspect ? needsMapping(problems, photoUrl, outlineList, aspect) : false;
+  const mapNeeded = aspect && holdsLoaded ? needsMapping(problems, photoUrl, outlineList, aspect) : false;
 
   const onClick = (e) => {
     if (!aspect) return;

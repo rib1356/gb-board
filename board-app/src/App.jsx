@@ -295,7 +295,10 @@ export default function App() {
   const embeddingRef = useRef(null);
   // The real holds outlined on the board's current photo, and the point picked
   // on the Stats heatmap (kept here so it survives a trip to a problem).
-  const [holdOutlines, setHoldOutlines] = useState([]);
+  // null until this photo's holds have loaded, so nothing writes from a guess.
+  const [holdOutlines, setHoldOutlines] = useState(null);
+  const holdsPhotoRef = useRef(null);
+  const mappingRef = useRef(false);
   const [statsPick, setStatsPick] = useState(null);
   // Bumped each time Stats unmounts, so a mapping run can tell it was left.
   const statsVisitRef = useRef(0);
@@ -312,11 +315,12 @@ export default function App() {
   useEffect(() => {
     if (!board?.id || !board.photo_url) return undefined;
     let cancelled = false;
+    holdsPhotoRef.current = board.photo_url;
     listHolds(board.id, board.photo_url)
       .then((rows) => { if (!cancelled) setHoldOutlines(rows); })
       .catch((err) => console.error('Could not load the hold outlines:', err));
     // Leaving a photo drops its outlines and any hold picked on it.
-    return () => { cancelled = true; setHoldOutlines([]); setStatsPick(null); };
+    return () => { cancelled = true; holdsPhotoRef.current = null; setHoldOutlines(null); setStatsPick(null); };
   }, [board?.id, board?.photo_url]);
 
   useEffect(() => {
@@ -484,6 +488,9 @@ export default function App() {
     try {
       const b = await getOrCreateBoard();
       const [p, bt, bv, ps, c] = await Promise.all([listProblems(b.id), listBoardTicks(b.id), listBoardVotes(b.id), listBoardProjectSessions(b.id), listClimbers()]);
+      // Best effort: a failed read keeps what the screen already has.
+      const rows = await listHolds(b.id, b.photo_url).catch((err) => { console.error('Could not reload the hold outlines:', err); return null; });
+      if (rows && holdsPhotoRef.current === b.photo_url) setHoldOutlines(rows);
       setBoard(b);
       setProblems(p);
       setBoardTicks(bt);
@@ -681,10 +688,12 @@ export default function App() {
     if (!emb || !board || photoUrl !== board.photo_url) return;
     const { id: boardId } = board;
     const known = problems;
-    const have = holdOutlines;
     setTimeout(async () => {
       const rows = [];
       try {
+        // The saved list, not the screen's copy, decides what's already covered.
+        const have = await listHolds(boardId, photoUrl);
+        if (holdsPhotoRef.current === photoUrl) setHoldOutlines(have);
         const wanted = outlinesForSavedHolds(holds, {
           problems: known, photoUrl, outlines: have, aspect: emb.height / emb.width, toOutline: maskToOutline,
         });
@@ -692,24 +701,24 @@ export default function App() {
       } catch (err) {
         console.error('Could not save the hold outlines:', err);
       }
-      if (rows.length) setHoldOutlines((cur) => [...cur, ...rows]);
+      if (rows.length && holdsPhotoRef.current === photoUrl) setHoldOutlines((cur) => [...(cur ?? []), ...rows]);
     }, 0);
   };
 
   // "Wrong shape?": swap one outline for a round one per hold its taps make.
   const splitHold = async (outlineId) => {
     try {
-      const target = holdOutlines.find((o) => o.id === outlineId);
+      const target = (holdOutlines ?? []).find((o) => o.id === outlineId);
       if (!target) return;
       const photoUrl = board.photo_url;
       const photoProblems = await listPhotoProblems(board.id, photoUrl);
       const aspect = await loadPhotoAspect(photoUrl);
       const circles = splitOutline(target.outline, photoProblems, photoUrl, aspect);
       await deleteHold(outlineId);
-      setHoldOutlines((cur) => cur.filter((o) => o.id !== outlineId));
+      setHoldOutlines((cur) => (cur ?? []).filter((o) => o.id !== outlineId));
       for (const circle of circles) {
         const row = await addHold(board.id, photoUrl, circle);
-        setHoldOutlines((cur) => [...cur, row]);
+        setHoldOutlines((cur) => [...(cur ?? []), row]);
       }
     } catch (err) {
       console.error('Could not split the hold:', err);
@@ -720,13 +729,16 @@ export default function App() {
   // "Map the holds": outline every uncovered tap. Rows land in state when the
   // run settles, so the button keeps showing its progress until then.
   const mapPhotoHolds = async (onProgress) => {
+    if (mappingRef.current) return;
+    mappingRef.current = true;
     const visit = statsVisitRef.current;
     const photoUrl = board.photo_url;
     let added = [];
     try {
-      const [photoProblems, segment] = await Promise.all([listPhotoProblems(board.id, photoUrl), loadSegmentModule()]);
+      const [photoProblems, segment, saved] = await Promise.all([listPhotoProblems(board.id, photoUrl), loadSegmentModule(), listHolds(board.id, photoUrl)]);
+      if (holdsPhotoRef.current === photoUrl) setHoldOutlines(saved);
       ({ added } = await mapHolds({
-        boardId: board.id, photoUrl, problems: photoProblems, outlines: holdOutlines, segment, addHold,
+        boardId: board.id, photoUrl, problems: photoProblems, outlines: saved, segment, addHold,
         onProgress, isCancelled: () => statsVisitRef.current !== visit,
       }));
     } catch (err) {
@@ -734,7 +746,8 @@ export default function App() {
       added = err.added ?? [];
       throw err;
     } finally {
-      if (added.length) setHoldOutlines((cur) => [...cur, ...added]);
+      if (added.length && holdsPhotoRef.current === photoUrl) setHoldOutlines((cur) => [...(cur ?? []), ...added]);
+      mappingRef.current = false;
     }
   };
 
@@ -1971,7 +1984,8 @@ export default function App() {
             votes={boardVotes}
             photoUrl={board?.photo_url ?? null}
             onOpenProblem={(problemId) => openProblem(problemId, 'stats')}
-            outlines={holdOutlines}
+            outlines={holdOutlines ?? []}
+            holdsLoaded={holdOutlines !== null}
             pickedPoint={statsPick}
             onPickPoint={setStatsPick}
             onSplitHold={splitHold}

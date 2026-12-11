@@ -4737,6 +4737,103 @@ describe('App (hold map)', () => {
     });
   });
 
+  describe('trusting the saved holds', () => {
+    const cover = { id: 'cover', outline: { kind: 'circle', x: 0.5, y: 0.5, r: 0.03 } };
+
+    it('reloads the holds when the app resumes', async () => {
+      listProblems.mockResolvedValue(onJug);
+      render(<App />);
+      await screen.findByText('THE BOARD');
+      await waitFor(() => expect(listHolds).toHaveBeenCalledTimes(1));
+      document.dispatchEvent(new Event('visibilitychange'));
+      await waitFor(() => expect(listHolds).toHaveBeenCalledTimes(2));
+      expect(listHolds).toHaveBeenLastCalledWith('b1', PHOTO);
+    });
+
+    // Draws a hold at the centre, masked, and saves.
+    const saveAtCentre = async () => {
+      loadSegmenter.mockResolvedValue({ device: 'webgpu' });
+      computeEmbedding.mockResolvedValue({ width: 400, height: 200 });
+      maskAtPoint.mockResolvedValue({ width: 400, height: 200, data: new Uint8Array(400 * 200) });
+      compositeMaskBlob.mockResolvedValue(new Blob(['m'], { type: 'image/png' }));
+      uploadProblemMask.mockImplementation(async (id) => ({ id, name: 'Gaston', holds: [], mask_url: 'm' }));
+      createProblem.mockResolvedValue({ id: 'p9', name: 'Gaston', grade: '', setter: '', notes: '', holds: [{ x: 0.5, y: 0.5, type: 'hold' }] });
+      render(<App />);
+      const user = userEvent.setup();
+      await user.click(await screen.findByText('New problem'));
+      const photo = await screen.findByAltText('Climbing board');
+      vi.spyOn(photo.parentElement, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 400, height: 200, right: 400, bottom: 200 });
+      await waitFor(() => expect(computeEmbedding).toHaveBeenCalled());
+      fireEvent.click(photo.parentElement, { clientX: 200, clientY: 100 });
+      await waitFor(() => expect(screen.getByTestId('hold-highlight')).toBeInTheDocument());
+      await user.type(await screen.findByPlaceholderText('e.g. Gaston Traverse'), 'Gaston');
+      await user.click(screen.getByText('Save problem'));
+    };
+
+    it('adds no outline for a tap the saved holds already cover, even if the screen did not know', async () => {
+      listHolds.mockResolvedValueOnce([]).mockResolvedValue([cover]);
+      await saveAtCentre();
+      await waitFor(() => expect(listHolds).toHaveBeenCalledTimes(2));
+      await new Promise((r) => setTimeout(r, 20));
+      expect(addHold).not.toHaveBeenCalled();
+    });
+
+    it('writes nothing when the saved holds cannot be read', async () => {
+      const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      listHolds.mockResolvedValueOnce([]).mockRejectedValue(new Error('offline'));
+      await saveAtCentre();
+      expect(await screen.findByText('THE BOARD')).toBeInTheDocument();
+      await waitFor(() => expect(errSpy).toHaveBeenCalledWith('Could not save the hold outlines:', expect.any(Error)));
+      expect(addHold).not.toHaveBeenCalled();
+      errSpy.mockRestore();
+    });
+
+    const openStats = async () => {
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole('button', { name: 'Board stats' }));
+      loadHeatmapPhoto();
+      return user;
+    };
+
+    it('hides "Map the holds" until the holds have loaded', async () => {
+      listProblems.mockResolvedValue(onJug);
+      let release;
+      listHolds.mockReturnValue(new Promise((r) => { release = r; }));
+      render(<App />);
+      await openStats();
+      expect(screen.queryByText('Map the holds')).toBeNull();
+      await act(async () => { release([]); });
+      expect(await screen.findByText('Map the holds')).toBeInTheDocument();
+    });
+
+    it('hides "Map the holds" when the holds failed to load', async () => {
+      const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      listProblems.mockResolvedValue(onJug);
+      listHolds.mockRejectedValue(new Error('no table'));
+      render(<App />);
+      await openStats();
+      await waitFor(() => expect(errSpy).toHaveBeenCalled());
+      expect(screen.queryByText('Map the holds')).toBeNull();
+      errSpy.mockRestore();
+    });
+
+    it('does not start a second mapping run while one is still going', async () => {
+      listProblems.mockResolvedValue(onJug);
+      listPhotoProblems.mockResolvedValue(onJug);
+      loadSegmenter.mockReturnValue(new Promise(() => {}));
+      render(<App />);
+      const user = await openStats();
+      await user.click(await screen.findByText('Map the holds'));
+      await waitFor(() => expect(loadSegmenter).toHaveBeenCalledTimes(1));
+      await user.click(screen.getByRole('button', { name: /board/i }));
+      await user.click(await screen.findByRole('button', { name: 'Board stats' }));
+      loadHeatmapPhoto();
+      await user.click(await screen.findByText('Map the holds'));
+      await new Promise((r) => setTimeout(r, 20));
+      expect(loadSegmenter).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('"Wrong shape?" deletes the outline and adds one circle per hold, without a reload', async () => {
     const wide = { id: 'wide', outline: { kind: 'shape', points: [[0.3, 0.4], [0.7, 0.4], [0.7, 0.5], [0.3, 0.5]] } };
     const both = [SET('p1', 'Left', [{ x: 0.32, y: 0.45, type: 'hold' }]), SET('p2', 'Right', [{ x: 0.68, y: 0.45, type: 'hold' }]), SET('p3', 'Left Again', [{ x: 0.33, y: 0.45, type: 'hold' }])];

@@ -61,7 +61,7 @@ function CrewBoard({ rows }) {
 
 export default function BoardStatsScreen({
   problems, ticks, climberCount, today, votes, photoUrl, onOpenProblem,
-  outlines = [], pickedPoint = null, onPickPoint, onSplitHold, onMapHolds,
+  outlines = [], pickedPoint = null, onPickPoint, onSplitHold, onMapHolds, holdsLoaded = true,
 }) {
   const month = monthOf(today);
   const stats = useMemo(() => ({
@@ -157,6 +157,7 @@ export default function BoardStatsScreen({
             onOpenProblem={onOpenProblem}
             onSplitHold={onSplitHold}
             onMapHolds={onMapHolds}
+            holdsLoaded={holdsLoaded}
           />
         </Section>
       )}
