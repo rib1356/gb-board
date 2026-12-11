@@ -226,5 +226,42 @@ describe('Heatmap', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Map the holds' }));
       expect(await screen.findByText("Couldn't finish mapping. Try again.")).toBeInTheDocument();
     });
+
+    it('drops an open split prompt when a different hold is picked', () => {
+      const jug2 = { id: 'jug2', outline: { kind: 'shape', points: [[0.6, 0.6], [0.7, 0.6], [0.7, 0.7], [0.6, 0.7]] } };
+      const problems = [...onJug, G('5', 'V2', [H(0.65, 0.65)])];
+      const props = { problems, photoUrl: 'photo-1', outlines: [jug, jug2], onSplitHold: vi.fn() };
+      const { rerender } = render(<Heatmap {...props} pickedPoint={{ x: 0.45, y: 0.45 }} />);
+      loadPhoto();
+      fireEvent.click(screen.getByText('Wrong shape?'));
+      expect(screen.getByText('Split into separate holds?')).toBeInTheDocument();
+      rerender(<Heatmap {...props} pickedPoint={{ x: 0.65, y: 0.65 }} />);
+      expect(screen.queryByText('Split into separate holds?')).toBeNull();
+      expect(screen.getByText('Wrong shape?')).toBeInTheDocument();
+    });
+
+    it('cannot split twice while a split is running', async () => {
+      let finish;
+      const onSplitHold = vi.fn(() => new Promise((r) => { finish = r; }));
+      setup({ onSplitHold, pickedPoint: { x: 0.45, y: 0.45 } });
+      fireEvent.click(screen.getByText('Wrong shape?'));
+      fireEvent.click(screen.getByRole('button', { name: 'Split' }));
+      expect(screen.queryByRole('button', { name: 'Split' })).toBeNull();
+      expect(screen.queryByText('Wrong shape?')).toBeNull();
+      expect(onSplitHold).toHaveBeenCalledTimes(1);
+      await act(async () => finish());
+    });
+
+    it('shows an error and lets the user retry when a split fails', async () => {
+      const onSplitHold = vi.fn(() => Promise.reject(new Error('boom')));
+      setup({ onSplitHold, pickedPoint: { x: 0.45, y: 0.45 } });
+      fireEvent.click(screen.getByText('Wrong shape?'));
+      fireEvent.click(screen.getByRole('button', { name: 'Split' }));
+      expect(await screen.findByText("Couldn't split that hold. Try again.")).toBeInTheDocument();
+      fireEvent.click(screen.getByText('Wrong shape?'));
+      fireEvent.click(screen.getByRole('button', { name: 'Split' }));
+      expect(onSplitHold).toHaveBeenCalledTimes(2);
+      await screen.findByText("Couldn't split that hold. Try again.");
+    });
   });
 });

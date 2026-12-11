@@ -10,6 +10,20 @@ const linkStyle = {
 
 export default function HoldProblems({ spot, problems, onOpen, onSplit }) {
   const [confirming, setConfirming] = useState(false);
+  const [splitting, setSplitting] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const split = async () => {
+    setConfirming(false);
+    setFailed(false);
+    setSplitting(true);
+    try {
+      await onSplit(spot.outlineId);
+    } catch {
+      setFailed(true);
+    } finally {
+      setSplitting(false);
+    }
+  };
   const rows = problemsOnHold(spot, problems);
   return (
     <div data-testid="hold-problems" style={{ marginTop: 10, borderTop: '1px solid #2A2B2E' }}>
@@ -17,15 +31,17 @@ export default function HoldProblems({ spot, problems, onOpen, onSplit }) {
         {rows.length === 0 ? 'No problems use this hold yet' : `Used by ${rows.length} ${rows.length === 1 ? 'problem' : 'problems'}`}
       </div>
       {rows.map((p, i) => <ProblemRow key={p.id} problem={p} first={i === 0} onOpen={onOpen} />)}
-      {spot.outline?.kind === 'shape' && (confirming ? (
+      {spot.outline?.kind === 'shape' && !splitting && (confirming ? (
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 0', fontSize: 12.5, color: '#c7c8cb' }}>
           <span>Split into separate holds?</span>
-          <button style={{ ...linkStyle, padding: 0, color: '#EDEAE3' }} onClick={() => { setConfirming(false); onSplit(spot.outlineId); }}>Split</button>
+          <button style={{ ...linkStyle, padding: 0, color: '#EDEAE3' }} onClick={split}>Split</button>
           <button style={{ ...linkStyle, padding: 0 }} onClick={() => setConfirming(false)}>Cancel</button>
         </div>
       ) : (
         <button style={linkStyle} onClick={() => setConfirming(true)}>Wrong shape?</button>
       ))}
+      {splitting && <div style={{ padding: '8px 0', fontSize: 12, color: muted }}>Splitting…</div>}
+      {failed && <div role="alert" style={{ padding: '8px 0', fontSize: 12, color: muted }}>Couldn't split that hold. Try again.</div>}
     </div>
   );
 }

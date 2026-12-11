@@ -112,7 +112,7 @@ export default function Heatmap({
         )}
         <div>No glow: never used as a handhold</div>
       </div>
-      {picked && <HoldProblems spot={picked} problems={problems} onOpen={onOpenProblem} onSplit={onSplitHold} />}
+      {picked && <HoldProblems key={picked.key} spot={picked} problems={problems} onOpen={onOpenProblem} onSplit={onSplitHold} />}
       <MapHoldsButton show={mapNeeded} onMapHolds={onMapHolds} />
     </div>
   );
