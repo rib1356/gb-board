@@ -22,7 +22,7 @@ export default function MapHoldsButton({ show, onMapHolds }) {
   return (
     <div style={{ marginTop: 8, fontSize: 11.5, color: muted, lineHeight: 1.4 }}>
       {progress ? (
-        <div>{`Mapping holds… ${progress.done} of ${progress.total}`}</div>
+        <div>{progress.total > 0 ? `Mapping holds… ${progress.done} of ${progress.total}` : 'Mapping holds…'}</div>
       ) : (
         <>
           <button onClick={run} style={{

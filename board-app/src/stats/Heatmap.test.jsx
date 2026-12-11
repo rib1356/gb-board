@@ -232,6 +232,9 @@ describe('Heatmap', () => {
       loadPhoto();
       fireEvent.click(screen.getByRole('button', { name: 'Map the holds' }));
       expect(onMapHolds).toHaveBeenCalledTimes(1);
+      // No count until the run knows how many taps it has.
+      expect(screen.getByText('Mapping holds…')).toBeInTheDocument();
+      expect(screen.queryByText(/0 of 0/)).toBeNull();
       act(() => report({ done: 2, total: 5 }));
       expect(screen.getByText('Mapping holds… 2 of 5')).toBeInTheDocument();
       await act(async () => finish());
