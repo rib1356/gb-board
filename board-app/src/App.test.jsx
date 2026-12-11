@@ -13,6 +13,7 @@ vi.mock('./lib/board', () => ({
   createProblem: vi.fn(),
   deleteProblem: vi.fn(),
   updateProblem: vi.fn(),
+  setProblemGrade: vi.fn(),
   restoreProblem: vi.fn(),
   listTicks: vi.fn(),
   listBoardTicks: vi.fn(),
@@ -60,7 +61,7 @@ vi.mock('./lib/segment', () => ({
   compositeMaskBlob: vi.fn(),
 }));
 
-import { getOrCreateBoard, listProblems, uploadBoardPhoto, uploadProblemMask, uploadMaskFile, moveProblem, saveAlignments, createProblem, deleteProblem, updateProblem, restoreProblem, listTicks, listBoardTicks, listBoardVotes, listBoardProjectSessions, addProjectSession, removeProjectSession, saveVote, createTick, deleteTick, listClimbers, createClimber, saveWarmup, saveVolumes, listWarmupSessions, createWarmupSession, deleteWarmupSession } from './lib/board';
+import { getOrCreateBoard, listProblems, uploadBoardPhoto, uploadProblemMask, uploadMaskFile, moveProblem, saveAlignments, createProblem, deleteProblem, updateProblem, setProblemGrade, restoreProblem, listTicks, listBoardTicks, listBoardVotes, listBoardProjectSessions, addProjectSession, removeProjectSession, saveVote, createTick, deleteTick, listClimbers, createClimber, saveWarmup, saveVolumes, listWarmupSessions, createWarmupSession, deleteWarmupSession } from './lib/board';
 import { resizeFileToBlob } from './lib/image';
 import { warpMaskBlob } from './lib/warpImage';
 import { loadSegmenter, computeEmbedding, maskAtPoint, maskToDataUrl, compositeMaskBlob } from './lib/segment';
@@ -3528,6 +3529,92 @@ describe('App (provisional grades)', () => {
     await user.click(screen.getByRole('button', { name: 'Logbook' }));
     await user.click(screen.getByRole('button', { name: /1 problem/ }));
     expect(screen.getByText('V5?')).toBeInTheDocument();
+  });
+});
+
+describe('App (confirming a provisional grade)', () => {
+  const CRIMP = { id: 'p1', name: 'Crimp Line', grade: '', setter: 'Rob', notes: '', holds: [], rating: null, send_count: 2, last_sent_on: '2026-10-02' };
+  const ROB_SEND = { id: 't1', problem_id: 'p1', sent_by: 'Rob', sent_on: '2026-10-01', notes: '', created_at: '2026-10-01T18:00:00Z', flash: false };
+  const SHAWN_SEND = { id: 't2', problem_id: 'p1', sent_by: 'Shawn', sent_on: '2026-10-02', notes: '', created_at: '2026-10-02T18:00:00Z', flash: false };
+  const ROB_VOTE = { id: 'v1', problem_id: 'p1', climber: 'Rob', grade: 'V5', feel: null, stars: null, created_at: '2026-10-01T18:00:00Z' };
+  const SHAWN_VOTE = { id: 'v2', problem_id: 'p1', climber: 'Shawn', grade: 'V6', feel: null, stars: null, created_at: '2026-10-02T18:00:00Z' };
+
+  const load = async ({ signedIn = true, problem = CRIMP } = {}) => {
+    getTweaksSession.mockResolvedValue(signedIn ? { user: { id: 'u1' } } : null);
+    localStorage.setItem('board-app:currentClimberId', 'c1');
+    listClimbers.mockResolvedValue([{ id: 'c1', name: 'Rob' }, { id: 'c2', name: 'Shawn' }]);
+    listProblems.mockResolvedValue([problem]);
+    listBoardTicks.mockResolvedValue([ROB_SEND, SHAWN_SEND]);
+    listTicks.mockResolvedValue([ROB_SEND, SHAWN_SEND]);
+    listBoardVotes.mockResolvedValue([ROB_VOTE, SHAWN_VOTE]);
+    render(<App />);
+    const user = userEvent.setup();
+    await screen.findByRole('button', { name: 'Climbing as Rob' });
+    // Let the stored Tweaks session settle, so a missing gate can't hide behind 'checking'.
+    await waitFor(() => expect(getTweaksSession).toHaveBeenCalled());
+    await act(async () => {});
+    return user;
+  };
+  const open = async (user, name = 'Crimp Line') => {
+    await user.click(await screen.findByText(name));
+    await screen.findByText('Log a send');
+  };
+
+  it('saves the provisional grade when Rob taps the grey badge', async () => {
+    setProblemGrade.mockResolvedValue({ ...CRIMP, grade: 'V5' });
+    const user = await load();
+    await open(user);
+    await user.click(await screen.findByRole('button', { name: 'Set grade to V5' }));
+    expect(setProblemGrade).toHaveBeenCalledWith('p1', 'V5');
+    await waitFor(() => expect(screen.queryByText('V5?')).not.toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: 'Set grade to V5' })).not.toBeInTheDocument();
+    expect(screen.getByText('Log a send')).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Grade vote' })).toBeInTheDocument();
+    expect(updateProblem).not.toHaveBeenCalled();
+  });
+
+  it('is a plain badge when signed out of Tweaks', async () => {
+    const user = await load({ signedIn: false });
+    await open(user);
+    expect(screen.getByText('V5?')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Set grade/ })).not.toBeInTheDocument();
+  });
+
+  it('is a plain badge on a graded problem', async () => {
+    const user = await load({ problem: { ...CRIMP, name: 'Gaston Traverse', grade: 'V4' } });
+    await open(user, 'Gaston Traverse');
+    expect(screen.queryByText('V4?')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Set grade/ })).not.toBeInTheDocument();
+  });
+
+  it('saves once and disables the badge while saving', async () => {
+    let finish;
+    setProblemGrade.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    const user = await load();
+    await open(user);
+    const badge = await screen.findByRole('button', { name: 'Set grade to V5' });
+    await user.click(badge);
+    expect(badge).toBeDisabled();
+    await user.click(badge);
+    expect(setProblemGrade).toHaveBeenCalledTimes(1);
+    await act(async () => finish({ ...CRIMP, grade: 'V5' }));
+    await waitFor(() => expect(screen.queryByText('V5?')).not.toBeInTheDocument());
+  });
+
+  it('stays grey with an error when the save fails', async () => {
+    setProblemGrade.mockRejectedValue(new Error('offline'));
+    const user = await load();
+    await open(user);
+    await user.click(await screen.findByRole('button', { name: 'Set grade to V5' }));
+    expect(await screen.findByText('Could not set the grade — check your connection and try again.')).toBeInTheDocument();
+    expect(screen.getByText('V5?')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Set grade to V5' })).toBeEnabled();
+  });
+
+  it('leaves the grey badge on the board list as part of the row', async () => {
+    await load();
+    expect(await screen.findByText('V5?')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Set grade/ })).not.toBeInTheDocument();
   });
 });
 
