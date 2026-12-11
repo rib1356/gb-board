@@ -1,59 +1,89 @@
 import { useEffect, useRef } from 'react';
 
+// What counts as a tap for the browser: only after one may a page add history.
+const TAPS = ['pointerup', 'touchend', 'mousedown', 'keydown', 'click'];
+
 // Android's back button walks the browser's history, and the app changes
 // screens without touching it -- so back used to find nothing to go back to and
-// closed the app. While you're off the board list (or a sheet is up), this
-// keeps one extra history step for back to use up, and turns that into a call
-// to the app's own Back. On the list there's no step, so back closes the app as
-// it does at the top of any app.
-export function useSystemBack(away, onBack) {
+// closed the app. This keeps one history entry for every step between the
+// screen you're on and the list (`depth`: Stats, then a problem opened from it,
+// is two), and turns back stepping off one into a call to the app's own Back.
+// On the list there are none, so back closes the app as it does at the top of
+// any app.
+//
+// Chrome ignores history a page adds without a tap since the last back or
+// forward -- its rule against pages that trap you -- and once it ignores the
+// lot, back closes the app. So entries only go in on a tap: never in answer to
+// a back, and after a back the app keeps (the running warm-up), not until the
+// next tap.
+export function useSystemBack(depth, onBack) {
   const onBackRef = useRef(onBack);
-  const awayRef = useRef(away);
-  const hasStep = useRef(false);
-  // Pops from our own history.back() that haven't arrived yet: they're tidying
-  // up, not someone pressing back.
-  const ignorePops = useRef(0);
+  const depthRef = useRef(depth);
+  const syncRef = useRef(() => {});
 
   useEffect(() => {
     onBackRef.current = onBack;
   });
 
   useEffect(() => {
-    awayRef.current = away;
-    if (away && !hasStep.current) {
-      // Leaving the list again before the tidy-up pop lands: adding the step
-      // now would be the one that pop takes away, so add it once it's in.
-      if (ignorePops.current > 0) return;
-      window.history.pushState({ boardBack: true }, '');
-      hasStep.current = true;
-    } else if (!away && hasStep.current) {
-      // Back on the list some other way (the Back link, saving, the swipe):
-      // take the step away so the next back closes the app, not does nothing.
-      hasStep.current = false;
-      ignorePops.current += 1;
-      window.history.back();
-    }
-  }, [away]);
+    // A reload can start the app partway up its own entries.
+    let have = window.history.state?.boardDepth ?? 0;
+    // Our own quiet step back is on its way: it's tidying up, not someone
+    // pressing back.
+    let stepping = false;
+    let tapped = false; // since history last moved
+    let live = true;
 
-  useEffect(() => {
-    const onPopState = () => {
-      if (ignorePops.current > 0) {
-        ignorePops.current -= 1;
-        if (awayRef.current && !hasStep.current && ignorePops.current === 0) {
-          window.history.pushState({ boardBack: true }, '');
-          hasStep.current = true;
+    // Brings history in line with the screen: steps back quietly when you've
+    // come back some other way (the Back link, saving, the swipe), adds entries
+    // when you've gone further in.
+    const sync = () => {
+      if (!live || stepping) return;
+      const want = depthRef.current;
+      if (want < have) {
+        stepping = true;
+        window.history.go(want - have);
+      } else if (want > have && tapped) {
+        while (have < want) {
+          have += 1;
+          window.history.pushState({ boardDepth: have }, '');
         }
+      }
+    };
+    syncRef.current = sync;
+
+    const onTap = () => {
+      tapped = true;
+      sync();
+    };
+
+    const onPopState = (e) => {
+      const landed = e.state?.boardDepth ?? 0;
+      tapped = false;
+      if (stepping) {
+        stepping = false;
+        have = landed;
+        sync();
         return;
       }
-      // A step left over from before a reload, say: nothing to go back from.
-      if (!awayRef.current) return;
-      // Put the step straight back; if Back lands on the list, the effect
-      // above takes it away again.
-      window.history.pushState({ boardBack: true }, '');
-      hasStep.current = true;
-      onBackRef.current();
+      const wentBack = landed < have;
+      have = landed;
+      // Forward (or a stray pop on the list) has nothing to run: just tidy up.
+      if (wentBack) onBackRef.current();
+      else sync();
     };
+
+    for (const type of TAPS) window.addEventListener(type, onTap, true);
     window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
+    return () => {
+      live = false;
+      for (const type of TAPS) window.removeEventListener(type, onTap, true);
+      window.removeEventListener('popstate', onPopState);
+    };
   }, []);
+
+  useEffect(() => {
+    depthRef.current = depth;
+    syncRef.current();
+  }, [depth]);
 }

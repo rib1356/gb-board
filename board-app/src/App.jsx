@@ -1123,12 +1123,20 @@ export default function App() {
   const isTweaksView = view === 'tweaks' || view.startsWith('injury') || view.startsWith('move');
   // A session that runs out while Rob is in Tweaks brings the password sheet back.
   const sessionGone = isTweaksView && tweaks.status === 'signed-out';
-  const [backTarget, backLabel] = view === 'tweaks' ? ['list', 'Board']
-    : view === 'volumes' || view === 'injury' || view === 'injury-new' || view.startsWith('move') ? ['tweaks', 'Tweaks']
-    : view === 'new' && fixing ? ['move-check', 'Move problems']
-    : view === 'injury-edit' && currentInjury ? ['injury', injuryTitle(currentInjury)]
-    : view === 'detail' ? [backTo, backTo === 'logbook' ? 'Logbook' : backTo === 'stats' ? 'Stats' : 'Board']
-    : ['list', 'Board'];
+  // Where the Back link goes from a screen (`fix`: moving a problem's holds).
+  const backTargetOf = (v, fix) => (v === 'tweaks' ? 'list'
+    : v === 'volumes' || v === 'injury' || v === 'injury-new' || v.startsWith('move') ? 'tweaks'
+    : v === 'new' && fix ? 'move-check'
+    : v === 'injury-edit' && currentInjury ? 'injury'
+    : v === 'detail' ? backTo
+    : 'list');
+  const backTarget = backTargetOf(view, fixing);
+  const backLabel = backTarget === 'tweaks' ? 'Tweaks'
+    : backTarget === 'move-check' ? 'Move problems'
+    : backTarget === 'injury' ? injuryTitle(currentInjury)
+    : backTarget === 'logbook' ? 'Logbook'
+    : backTarget === 'stats' ? 'Stats'
+    : 'Board';
   // The header's Back link. Android's back button and the iOS edge swipe do
   // the same, so all three land in the same place.
   const goBack = () => {
@@ -1155,7 +1163,13 @@ export default function App() {
     else if (unlocking || sessionGone) closeUnlock();
     else if (canGoBack) goBack();
   };
-  useSystemBack(view !== 'list' || sheetOpen, handleSystemBack);
+  // How many backs it takes to reach the list from here -- an open sheet is one
+  // more -- so Android's back walks the same way as the Back link.
+  let backDepth = sheetOpen ? 1 : 0;
+  for (let v = view, fix = fixing; v !== 'list' && backDepth < 10; v = backTargetOf(v, fix), fix = null) {
+    backDepth += 1;
+  }
+  useSystemBack(backDepth, handleSystemBack);
   useEdgeSwipeBack(canGoBack && !sheetOpen, goBack, pageRef);
   // With nobody picked, Unsent falls back to unsent by anyone.
   const visibleProblems = sortAndFilterProblems(shownProblems, {

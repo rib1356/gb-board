@@ -4398,18 +4398,45 @@ describe('App (system back and edge swipe)', () => {
     { id: 'p2', name: 'Pinchin', grade: 'V6', setter: 'Rob', notes: 'Squeeze the arete', holds: [], send_count: 0, created_at: '2026-09-17T12:00:00Z' },
   ];
 
+  // Chrome's rule for its own back button (Chromium's
+  // docs/history_manipulation_intervention.md): a history entry added without a
+  // tap since the last back or forward marks every entry of the page as one to
+  // skip, until the next tap. With every entry skipped, Android's back closes the
+  // app. jsdom doesn't do this, so these tests do.
+  const TAPS = ['pointerup', 'touchend', 'mousedown', 'keydown', 'click'];
+  let tappedSinceMove;
+  let allSkipped;
+  let pushState;
+  const onTap = () => { tappedSinceMove = true; allSkipped = false; };
+  const onMove = () => { tappedSinceMove = false; };
+
   // What Android's back button does: the browser steps back through history.
   const androidBack = () => act(async () => {
+    if (allSkipped) throw new Error('Android would close the app here: every history entry was added without a tap');
     window.history.back();
     await new Promise((resolve) => setTimeout(resolve, 20));
   });
+  // The pause a person takes between taps, long enough for a quiet history move to land.
+  const pause = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)));
 
   beforeEach(() => {
     listProblems.mockResolvedValue(PROBLEMS);
+    tappedSinceMove = false;
+    allSkipped = false;
+    const push = window.history.pushState.bind(window.history);
+    pushState = vi.spyOn(window.history, 'pushState').mockImplementation((...args) => {
+      if (!tappedSinceMove) allSkipped = true;
+      push(...args);
+    });
+    for (const type of TAPS) window.addEventListener(type, onTap, true);
+    window.addEventListener('popstate', onMove, true);
   });
 
   afterEach(() => {
     delete navigator.standalone;
+    pushState.mockRestore();
+    for (const type of TAPS) window.removeEventListener(type, onTap, true);
+    window.removeEventListener('popstate', onMove, true);
   });
 
   it('Android back from a problem returns to the board list', async () => {
@@ -4439,6 +4466,7 @@ describe('App (system back and edge swipe)', () => {
     const user = userEvent.setup();
     await user.click(await screen.findByText('Gaston Traverse'));
     await user.click(await screen.findByRole('button', { name: 'Board' }));
+    await pause();
     await user.click(await screen.findByText('Pinchin'));
     expect(await screen.findByText('Squeeze the arete')).toBeInTheDocument();
     await androidBack();
@@ -4455,7 +4483,9 @@ describe('App (system back and edge swipe)', () => {
     expect(screen.getByText('THE BOARD')).toBeInTheDocument();
   });
 
-  it('Android back during a running warm-up stays on it', async () => {
+  // Chrome only lets a page add history on a tap, so back is caught once per tap:
+  // the next tap on the run sets it up again.
+  it('Android back during a running warm-up stays on it, and the next tap catches back again', async () => {
     getOrCreateBoard.mockResolvedValue({ ...BOARD, warmup: [{ grade: 'V5', problemId: 'p1' }] });
     listClimbers.mockResolvedValue([{ id: 'c1', name: 'Rob' }]);
     localStorage.setItem('board-app:currentClimberId', 'c1');
@@ -4465,6 +4495,10 @@ describe('App (system back and edge swipe)', () => {
     await user.click(await screen.findByRole('button', { name: 'Start warm-up' }));
     expect(await screen.findByText('WARM-UP')).toBeInTheDocument();
     await androidBack();
+    expect(screen.getByText('WARM-UP')).toBeInTheDocument();
+    expect(window.history.state?.boardDepth ?? 0).toBe(0);
+    await user.click(screen.getByText('WARM-UP'));
+    expect(window.history.state?.boardDepth).toBe(1);
     await androidBack();
     expect(screen.getByText('WARM-UP')).toBeInTheDocument();
   });
