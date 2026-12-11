@@ -16,6 +16,7 @@ import {
   createProblem,
   deleteProblem,
   updateProblem,
+  setProblemGrade,
   restoreProblem,
   listTicks,
   listBoardTicks,
@@ -178,6 +179,24 @@ describe('updateProblem', () => {
     expect(c.update).toHaveBeenCalledWith({
       name: 'Gaston Traverse', grade: 'V6', setter: 'Rob', notes: 'beta', holds, mask_url: null,
     });
+  });
+});
+
+describe('setProblemGrade', () => {
+  it('updates only the grade and returns the saved problem', async () => {
+    const updated = { id: 'p1', name: 'Crimp Line', grade: 'V5', setter: 'Rob', notes: '' };
+    const c = chain({ data: updated, error: null });
+    mocks.supabase.from.mockReturnValue(c);
+    const result = await setProblemGrade('p1', 'V5');
+    expect(result).toEqual(updated);
+    expect(mocks.supabase.from).toHaveBeenCalledWith('problems');
+    expect(c.update).toHaveBeenCalledWith({ grade: 'V5' });
+    expect(c.eq).toHaveBeenCalledWith('id', 'p1');
+  });
+
+  it('throws when the update fails', async () => {
+    mocks.supabase.from.mockReturnValue(chain({ data: null, error: new Error('offline') }));
+    await expect(setProblemGrade('p1', 'V5')).rejects.toThrow('offline');
   });
 });
 

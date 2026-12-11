@@ -1,6 +1,6 @@
 import { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { Camera, Plus, ChevronLeft, Check, Trash2, CircleDot, Loader2, Star, Pencil, CheckCircle2, Flame, RefreshCw, StarHalf, CalendarDays, Trophy, Zap, Search, X } from 'lucide-react';
-import { getOrCreateBoard, listProblems, uploadBoardPhoto, uploadProblemMask, createProblem, deleteProblem, updateProblem, restoreProblem, listTicks, listBoardTicks, listBoardVotes, listBoardProjectSessions, addProjectSession, removeProjectSession, saveVote, createTick, deleteTick, listClimbers, createClimber, listWarmupSessions, saveWarmup, saveVolumes, createWarmupSession, deleteWarmupSession, uploadMaskFile, moveProblem, saveAlignments } from './lib/board';
+import { getOrCreateBoard, listProblems, uploadBoardPhoto, uploadProblemMask, createProblem, deleteProblem, updateProblem, setProblemGrade, restoreProblem, listTicks, listBoardTicks, listBoardVotes, listBoardProjectSessions, addProjectSession, removeProjectSession, saveVote, createTick, deleteTick, listClimbers, createClimber, listWarmupSessions, saveWarmup, saveVolumes, createWarmupSession, deleteWarmupSession, uploadMaskFile, moveProblem, saveAlignments } from './lib/board';
 import { getStoredClimberId, setStoredClimberId } from './lib/climberStorage';
 import { getProjectsCollapsed, setProjectsCollapsed } from './lib/projectsStorage';
 import { resizeFileToBlob } from './lib/image';
@@ -81,6 +81,15 @@ function HoldHighlight({ src }) {
 const fontImport = `
   @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap');
 `;
+
+// The problem page's grade badge: orange, or grey and dashed when it only
+// comes from votes. The same look whether or not it's a button.
+const detailGradeStyle = (problem) => ({
+  fontFamily: "'JetBrains Mono', monospace", background: '#232427',
+  border: `1px ${problem.gradeProvisional ? 'dashed' : 'solid'} #3a3b3e`,
+  color: problem.gradeProvisional ? '#8b8d91' : '#D9552B',
+  fontSize: 14, fontWeight: 700, padding: '5px 12px', borderRadius: 6,
+});
 
 function StarRating({ rating }) {
   if (rating == null) return null;
@@ -235,6 +244,7 @@ export default function App() {
 
   const [ticks, setTicks] = useState([]);
   const [savingVote, setSavingVote] = useState(false);
+  const [savingGrade, setSavingGrade] = useState(false);
   // Every send on the board, so the list knows who has sent what.
   const [boardTicks, setBoardTicks] = useState([]);
   // Every climber's project sessions; each view filters to whoever is picked.
@@ -909,6 +919,20 @@ export default function App() {
       setError('Could not update that problem — check your connection and try again.');
     }
     setSaving(false);
+  };
+
+  // Rob's one tap: the grey grade the votes give a problem becomes its real one.
+  const confirmGrade = async (problem) => {
+    setSavingGrade(true);
+    setError('');
+    try {
+      const updated = await setProblemGrade(problem.id, problem.shownGrade);
+      setProblems((prev) => prev.map((p) => (p.id === problem.id ? updated : p)));
+    } catch (err) {
+      console.error(err);
+      setError('Could not set the grade — check your connection and try again.');
+    }
+    setSavingGrade(false);
   };
 
   const handleVote = async (problemId, next) => {
@@ -1605,8 +1629,11 @@ export default function App() {
                   </p>
                 )}
               </div>
-              {gradeOf(selected) && (
-                <span style={{ fontFamily: "'JetBrains Mono', monospace", background: '#232427', border: `1px ${selected.gradeProvisional ? 'dashed' : 'solid'} #3a3b3e`, color: selected.gradeProvisional ? '#8b8d91' : '#D9552B', fontSize: 14, fontWeight: 700, padding: '5px 12px', borderRadius: 6 }}>{gradeLabel(selected)}</span>
+              {/* Signed in to Tweaks, Rob can tap a grey grade to make it real. */}
+              {tweaks.status === 'signed-in' && selected.gradeProvisional ? (
+                <button type="button" aria-label={`Set grade to ${gradeOf(selected)}`} disabled={savingGrade} onClick={() => confirmGrade(selected)} style={{ ...detailGradeStyle(selected), cursor: savingGrade ? 'default' : 'pointer', opacity: savingGrade ? 0.5 : 1 }}>{gradeLabel(selected)}</button>
+              ) : gradeOf(selected) && (
+                <span style={detailGradeStyle(selected)}>{gradeLabel(selected)}</span>
               )}
             </div>
             {/* The photo above is this problem's own snapshot, which may not be
