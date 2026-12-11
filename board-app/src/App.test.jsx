@@ -3601,6 +3601,18 @@ describe('App (confirming a provisional grade)', () => {
     await waitFor(() => expect(screen.queryByText('V5?')).not.toBeInTheDocument());
   });
 
+  it('dims the badge while the grade saves, so a slow save still answers the tap', async () => {
+    let finish;
+    setProblemGrade.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    const user = await load();
+    await open(user);
+    const badge = await screen.findByRole('button', { name: 'Set grade to V5' });
+    expect(badge).toHaveStyle({ opacity: '1' });
+    await user.click(badge);
+    expect(badge).toHaveStyle({ opacity: '0.5' });
+    await act(async () => finish({ ...CRIMP, grade: 'V5' }));
+  });
+
   it('stays grey with an error when the save fails', async () => {
     setProblemGrade.mockRejectedValue(new Error('offline'));
     const user = await load();

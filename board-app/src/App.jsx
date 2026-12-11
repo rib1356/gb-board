@@ -1631,7 +1631,7 @@ export default function App() {
               </div>
               {/* Signed in to Tweaks, Rob can tap a grey grade to make it real. */}
               {tweaks.status === 'signed-in' && selected.gradeProvisional ? (
-                <button type="button" aria-label={`Set grade to ${gradeOf(selected)}`} disabled={savingGrade} onClick={() => confirmGrade(selected)} style={{ ...detailGradeStyle(selected), cursor: 'pointer' }}>{gradeLabel(selected)}</button>
+                <button type="button" aria-label={`Set grade to ${gradeOf(selected)}`} disabled={savingGrade} onClick={() => confirmGrade(selected)} style={{ ...detailGradeStyle(selected), cursor: savingGrade ? 'default' : 'pointer', opacity: savingGrade ? 0.5 : 1 }}>{gradeLabel(selected)}</button>
               ) : gradeOf(selected) && (
                 <span style={detailGradeStyle(selected)}>{gradeLabel(selected)}</span>
               )}
