@@ -45,7 +45,10 @@ export default function Heatmap({
     () => (aspect && pickedPoint ? pickHold(pickedPoint, spots, outlineList, aspect) : null),
     [aspect, pickedPoint, spots, outlineList],
   );
-  const mapNeeded = aspect && holdsLoaded ? needsMapping(problems, photoUrl, outlineList, aspect) : false;
+  const mapNeeded = useMemo(
+    () => (aspect && holdsLoaded ? needsMapping(problems, photoUrl, outlineList, aspect) : false),
+    [aspect, holdsLoaded, problems, photoUrl, outlineList],
+  );
 
   const onClick = (e) => {
     if (!aspect) return;

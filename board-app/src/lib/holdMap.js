@@ -19,6 +19,25 @@ const oldestFirst = (a, b) => (
   a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0
 );
 
+// A shape's bounding box, worked out once per outline object.
+const boxes = new WeakMap();
+function shapeBox(outline) {
+  let box = boxes.get(outline);
+  if (!box) {
+    box = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
+    for (const [x, y] of outline.points) {
+      if (x < box.minX) box.minX = x;
+      if (x > box.maxX) box.maxX = x;
+      if (y < box.minY) box.minY = y;
+      if (y > box.maxY) box.maxY = y;
+    }
+    boxes.set(outline, box);
+  }
+  return box;
+}
+// Rounding headroom, so the box never turns away a tap the edge test takes.
+const BOX_EPSILON = 1e-9;
+
 // How a tap meets the outlines. `strict` is the outline that really contains
 // it: the smallest shape, else the smallest circle. `near` is the shape whose
 // edge is nearest, within TAP_SLOP, when nothing contains the tap.
@@ -31,13 +50,18 @@ export function matchTap(outlines, tap, aspect) {
   let nearDist = Infinity;
   for (const o of outlines) {
     if (o.outline.kind === 'shape') {
-      if (outlineContains(o.outline, tap, aspect)) {
+      // A shape can't contain a tap outside its box, and its edge is no
+      // nearer than the box.
+      const box = shapeBox(o.outline);
+      const bx = Math.max(box.minX - tap.x, 0, tap.x - box.maxX);
+      const by = Math.max(box.minY - tap.y, 0, tap.y - box.maxY) * aspect;
+      if (bx === 0 && by === 0 && outlineContains(o.outline, tap, aspect)) {
         const area = outlineArea(o.outline, aspect);
         if (area < insideArea) {
           inside = o;
           insideArea = area;
         }
-      } else {
+      } else if (Math.hypot(bx, by) <= TAP_SLOP + BOX_EPSILON) {
         const d = outlineEdgeDistance(o.outline, tap, aspect);
         if (d <= TAP_SLOP && d < nearDist) {
           near = o;
@@ -64,28 +88,30 @@ export function holdForTap(outlines, tap, aspect) {
   return strict ?? near;
 }
 
-// Stand-in problems holding only the taps no outline covers, plus every
-// volume side, so heatSpots groups them exactly as it always has.
-function uncoveredProblems(problems, photoUrl, outlines, aspect) {
-  return problemsOnPhoto(problems, photoUrl).map((p) => ({
-    ...p,
-    holds: p.holds.filter((h) => (
-      (HAND_TYPES.has(h.type) && h.face) || (isHandTap(h) && !holdForTap(outlines, h, aspect))
-    )),
-  }));
-}
-
+// Each mapped hold glows once, counting the problems with a hand tap on it.
+// The taps no outline takes, plus every volume side, go to heatSpots as
+// stand-in problems, so they group exactly as they always have.
 export function mapSpots(problems, photoUrl, outlines, aspect) {
   const byOutline = new Map();
+  const rest = [];
   for (const p of [...problemsOnPhoto(problems, photoUrl)].sort(oldestFirst)) {
+    const left = [];
     for (const h of p.holds) {
-      if (!isHandTap(h)) continue;
+      if (!HAND_TYPES.has(h.type)) continue;
+      if (h.face) {
+        left.push(h);
+        continue;
+      }
       const hit = holdForTap(outlines, h, aspect);
-      if (!hit) continue;
+      if (!hit) {
+        left.push(h);
+        continue;
+      }
       if (!byOutline.has(hit.id)) byOutline.set(hit.id, { hit, ids: [] });
       const entry = byOutline.get(hit.id);
       if (!entry.ids.includes(p.id)) entry.ids.push(p.id);
     }
+    rest.push({ ...p, holds: left });
   }
   const spots = [...byOutline.values()].map(({ hit, ids }) => ({
     key: `hold:${hit.id}`,
@@ -96,7 +122,7 @@ export function mapSpots(problems, photoUrl, outlines, aspect) {
     outline: hit.outline,
     problemIds: ids,
   }));
-  for (const s of heatSpots(uncoveredProblems(problems, photoUrl, outlines, aspect), photoUrl, aspect)) {
+  for (const s of heatSpots(rest, photoUrl, aspect)) {
     spots.push({
       key: s.key, x: s.x, y: s.y, heat: s.heat, face: s.face, outlineId: null, outline: null, problemIds: s.problemIds,
     });

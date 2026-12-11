@@ -2,6 +2,13 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, within, act } from '@testing-library/react';
 import Heatmap from './Heatmap';
 import BoardStatsScreen from './BoardStatsScreen';
+import { needsMapping } from '../lib/holdMap';
+
+// The real rules, watched, so a test can count how often they run.
+vi.mock('../lib/holdMap', async (importOriginal) => {
+  const real = await importOriginal();
+  return { ...real, needsMapping: vi.fn(real.needsMapping) };
+});
 
 const P = (id, holds, photo_url = 'photo-1') => ({ id, created_at: `2026-10-0${id}T00:00:00Z`, photo_url, holds });
 const H = (x, y, type = 'hold') => ({ x, y, type });
@@ -204,6 +211,17 @@ describe('Heatmap', () => {
       expect(screen.getByText('Best on a computer: this outlines every hold in one go.')).toBeInTheDocument();
       rerender(<Heatmap problems={problems} photoUrl="photo-1" outlines={[jug, { id: 'x', outline: { kind: 'circle', x: 0.1, y: 0.1, r: 0.03 } }]} onMapHolds={() => Promise.resolve()} />);
       expect(screen.queryByRole('button', { name: 'Map the holds' })).toBeNull();
+    });
+
+    it('works out whether to offer "Map the holds" only when its inputs change', () => {
+      const props = { problems: onJug, photoUrl: 'photo-1', outlines: [jug], onMapHolds: () => Promise.resolve() };
+      const { rerender } = render(<Heatmap {...props} pickedPoint={null} />);
+      loadPhoto();
+      const runs = needsMapping.mock.calls.length;
+      expect(runs).toBeGreaterThan(0);
+      rerender(<Heatmap {...props} pickedPoint={{ x: 0.45, y: 0.45 }} />);
+      expect(screen.getByText('Used by 3 problems')).toBeInTheDocument();
+      expect(needsMapping.mock.calls.length).toBe(runs);
     });
 
     it('shows progress while mapping', async () => {

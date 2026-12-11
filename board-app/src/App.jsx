@@ -67,6 +67,10 @@ const loadPhotoAspect = (url) => new Promise((resolve, reject) => {
   img.src = url;
 });
 
+// Stats gets this while the holds haven't loaded (or can't), so its heatmap
+// isn't worked out again on every render.
+const NO_OUTLINES = [];
+
 const HOLD_COLORS = {
   start: '#2E6B3E',
   hold: '#22C7C0',
@@ -1984,7 +1988,7 @@ export default function App() {
             votes={boardVotes}
             photoUrl={board?.photo_url ?? null}
             onOpenProblem={(problemId) => openProblem(problemId, 'stats')}
-            outlines={holdOutlines ?? []}
+            outlines={holdOutlines ?? NO_OUTLINES}
             holdsLoaded={holdOutlines !== null}
             pickedPoint={statsPick}
             onPickPoint={setStatsPick}

@@ -1,10 +1,22 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import {
   holdForTap, mapSpots, pickHold, checkOutline, tapsToMap, needsMapping, TAP_SLOP,
   outlinesForSavedHolds, splitOutline, problemsOnHold,
   MAX_OUTLINE_AREA, FALLBACK_RADIUS, PICK_RADIUS,
 } from './holdMap';
-import { circleOutline, maskToOutline } from './outline';
+import {
+  circleOutline, maskToOutline, outlineContains, outlineEdgeDistance, outlineArea,
+} from './outline';
+
+// The real geometry, watched, so tests can see which shapes get the full tests.
+vi.mock('./outline', async (importOriginal) => {
+  const real = await importOriginal();
+  return {
+    ...real,
+    outlineContains: vi.fn(real.outlineContains),
+    outlineEdgeDistance: vi.fn(real.outlineEdgeDistance),
+  };
+});
 import { heatSpots } from './heatmap';
 
 const P = (id, created_at, holds, extra = {}) => ({ id, created_at, photo_url: 'photo-1', holds, ...extra });
@@ -67,6 +79,72 @@ describe('holdForTap', () => {
   });
 });
 
+describe('holdForTap on a busy wall', () => {
+  it('skips the full tests for a shape whose box is well away from the tap', () => {
+    const far = O('far', square(0.8, 0.8, 0.9, 0.9));
+    const beside = O('beside', square(0.51, 0.3, 0.6, 0.39));
+    outlineContains.mockClear();
+    outlineEdgeDistance.mockClear();
+    expect(holdForTap([jug, far, beside], { x: 0.45, y: 0.45 }, 1).id).toBe('jug');
+    expect(outlineContains).toHaveBeenCalledTimes(1);
+    expect(outlineEdgeDistance).not.toHaveBeenCalled();
+  });
+
+  // Plain reading of the rule, with no shortcuts.
+  const reference = (outlines, tap, aspect) => {
+    const smallest = (list) => list.reduce((best, o) => (
+      !best || outlineArea(o.outline, aspect) < outlineArea(best.outline, aspect) ? o : best
+    ), null);
+    const shapes = outlines.filter((o) => o.outline.kind === 'shape');
+    const circles = outlines.filter((o) => o.outline.kind === 'circle');
+    const inShape = smallest(shapes.filter((o) => outlineContains(o.outline, tap, aspect)));
+    if (inShape) return inShape;
+    const inCircle = smallest(circles.filter((o) => outlineContains(o.outline, tap, aspect)));
+    if (inCircle) return inCircle;
+    let near = null;
+    let nearDist = Infinity;
+    for (const o of shapes) {
+      const d = outlineEdgeDistance(o.outline, tap, aspect);
+      if (d <= TAP_SLOP && d < nearDist) {
+        near = o;
+        nearDist = d;
+      }
+    }
+    return near;
+  };
+
+  it('gives the same hold as the plain rule for taps all over a crowded wall', () => {
+    let seed = 7;
+    const rand = () => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return seed / 2147483648;
+    };
+    const outlines = [];
+    for (let i = 0; i < 60; i++) {
+      const cx = rand();
+      const cy = rand();
+      if (i % 4 === 0) {
+        outlines.push(O(`c${i}`, circleOutline(cx, cy, 0.005 + rand() * 0.02)));
+      } else {
+        const n = 3 + Math.floor(rand() * 6);
+        const points = [];
+        for (let k = 0; k < n; k++) {
+          const a = (k / n) * 2 * Math.PI;
+          const r = 0.01 + rand() * 0.04;
+          points.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]);
+        }
+        outlines.push(O(`s${i}`, { kind: 'shape', points }));
+      }
+    }
+    for (const aspect of [1, 1803 / 1400]) {
+      for (let t = 0; t < 3000; t++) {
+        const tap = { x: rand(), y: rand() };
+        expect(holdForTap(outlines, tap, aspect)?.id ?? null).toBe(reference(outlines, tap, aspect)?.id ?? null);
+      }
+    }
+  });
+});
+
 describe('mapSpots', () => {
   it('counts three problems on one big jug as one spot, where heatSpots splits it', () => {
     expect(heatSpots(jugProblems, 'photo-1', 1).length).toBeGreaterThan(1);
@@ -78,6 +156,21 @@ describe('mapSpots', () => {
   it('keeps two small neighbours apart', () => {
     const spots = mapSpots(neighbourProblems, 'photo-1', [small, small2], 1);
     expect(spots.map((s) => s.heat).sort()).toEqual([1, 2]);
+  });
+  it('looks up each hand tap once', () => {
+    const problems = [...jugProblems, P('D', '2026-10-04T00:00:00Z', [H(0.8, 0.8), H(0.1, 0.1, 'foot')])];
+    const outlines = [jug];
+    let passes = 0;
+    const iterate = Array.prototype[Symbol.iterator];
+    Object.defineProperty(outlines, Symbol.iterator, {
+      value() {
+        passes += 1;
+        return iterate.call(this);
+      },
+    });
+    const spots = mapSpots(problems, 'photo-1', outlines, 1);
+    expect(spots.map((s) => s.heat).sort()).toEqual([1, 3]);
+    expect(passes).toBe(4);
   });
   it('drops outlines no problem uses', () => {
     expect(mapSpots([], 'photo-1', [jug], 1)).toEqual([]);

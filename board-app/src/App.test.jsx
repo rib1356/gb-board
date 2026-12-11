@@ -65,6 +65,12 @@ vi.mock('./lib/segment', () => ({
   compositeMaskBlob: vi.fn(),
 }));
 
+// The real hold-map rules, watched, so a test can count how often they run.
+vi.mock('./lib/holdMap', async (importOriginal) => {
+  const real = await importOriginal();
+  return { ...real, mapSpots: vi.fn(real.mapSpots) };
+});
+
 import { getOrCreateBoard, listProblems, uploadBoardPhoto, uploadProblemMask, uploadMaskFile, moveProblem, saveAlignments, createProblem, deleteProblem, updateProblem, setProblemGrade, restoreProblem, listTicks, listBoardTicks, listBoardVotes, listBoardProjectSessions, addProjectSession, removeProjectSession, saveVote, createTick, deleteTick, listClimbers, createClimber, saveWarmup, saveVolumes, listWarmupSessions, createWarmupSession, deleteWarmupSession, listHolds, addHold, deleteHold, listPhotoProblems } from './lib/board';
 import { resizeFileToBlob } from './lib/image';
 import { warpMaskBlob } from './lib/warpImage';
@@ -75,6 +81,7 @@ import { addDays, localDate } from './lib/dates';
 import { todayISO } from './lib/warmup';
 import { shortDate, dayLabel } from './lib/injuries';
 import { SWIPE_ANIM_MS } from './useEdgeSwipeBack';
+import { mapSpots } from './lib/holdMap';
 import App from './App';
 
 const BOARD = { id: 'b1', name: 'Home Board', photo_url: null };
@@ -4667,6 +4674,23 @@ describe('App (hold map)', () => {
     expect(screen.getByRole('heading', { name: 'Heatmap' })).toBeInTheDocument();
     await waitFor(() => expect(errSpy).toHaveBeenCalled());
     expect(screen.queryByRole('alert')).toBeNull();
+    errSpy.mockRestore();
+  });
+
+  it('does not redo the heatmap when a hold is picked while the holds table is missing', async () => {
+    listProblems.mockResolvedValue(onJug);
+    listHolds.mockRejectedValue(new Error('relation "holds" does not exist'));
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(<App />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Board stats' }));
+    const wrapper = loadHeatmapPhoto();
+    await waitFor(() => expect(errSpy).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getAllByTestId('heat-spot')).toHaveLength(2));
+    const runs = mapSpots.mock.calls.length;
+    fireEvent.click(wrapper, { clientX: 420, clientY: 420 });
+    expect(await screen.findByText('Used by 1 problem')).toBeInTheDocument();
+    expect(mapSpots.mock.calls.length).toBe(runs);
     errSpy.mockRestore();
   });
 
