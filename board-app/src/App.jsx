@@ -491,10 +491,12 @@ export default function App() {
   const refreshList = async ({ quiet = false } = {}) => {
     try {
       const b = await getOrCreateBoard();
+      // Alongside, not in the way: the list never waits on the hold map, and a
+      // failed read keeps the outlines the screen already has.
+      listHolds(b.id, b.photo_url)
+        .then((rows) => { if (holdsPhotoRef.current === b.photo_url) setHoldOutlines(rows); })
+        .catch((err) => console.error('Could not reload the hold outlines:', err));
       const [p, bt, bv, ps, c] = await Promise.all([listProblems(b.id), listBoardTicks(b.id), listBoardVotes(b.id), listBoardProjectSessions(b.id), listClimbers()]);
-      // Best effort: a failed read keeps what the screen already has.
-      const rows = await listHolds(b.id, b.photo_url).catch((err) => { console.error('Could not reload the hold outlines:', err); return null; });
-      if (rows && holdsPhotoRef.current === b.photo_url) setHoldOutlines(rows);
       setBoard(b);
       setProblems(p);
       setBoardTicks(bt);
@@ -710,6 +712,9 @@ export default function App() {
   };
 
   // "Wrong shape?": swap one outline for a round one per hold its taps make.
+  // The circles go in first, then the outline comes out: a shape beats a
+  // circle, so nothing changes until the delete, and a failed add leaves the
+  // taps on the old outline rather than on nothing.
   const splitHold = async (outlineId) => {
     try {
       const target = (holdOutlines ?? []).find((o) => o.id === outlineId);
@@ -718,12 +723,12 @@ export default function App() {
       const photoProblems = await listPhotoProblems(board.id, photoUrl);
       const aspect = await loadPhotoAspect(photoUrl);
       const circles = splitOutline(target.outline, photoProblems, photoUrl, aspect);
-      await deleteHold(outlineId);
-      setHoldOutlines((cur) => (cur ?? []).filter((o) => o.id !== outlineId));
       for (const circle of circles) {
         const row = await addHold(board.id, photoUrl, circle);
         setHoldOutlines((cur) => [...(cur ?? []), row]);
       }
+      await deleteHold(outlineId);
+      setHoldOutlines((cur) => (cur ?? []).filter((o) => o.id !== outlineId));
     } catch (err) {
       console.error('Could not split the hold:', err);
       throw err;

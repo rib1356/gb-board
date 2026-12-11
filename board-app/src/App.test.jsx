@@ -82,6 +82,7 @@ import { todayISO } from './lib/warmup';
 import { shortDate, dayLabel } from './lib/injuries';
 import { SWIPE_ANIM_MS } from './useEdgeSwipeBack';
 import { mapSpots } from './lib/holdMap';
+import { heatSpots } from './lib/heatmap';
 import App from './App';
 
 const BOARD = { id: 'b1', name: 'Home Board', photo_url: null };
@@ -4674,6 +4675,9 @@ describe('App (hold map)', () => {
     expect(screen.getByRole('heading', { name: 'Heatmap' })).toBeInTheDocument();
     await waitFor(() => expect(errSpy).toHaveBeenCalled());
     expect(screen.queryByRole('alert')).toBeNull();
+    // Grouped by today's distance rule: the two taps are 0.057 apart, so two glows.
+    expect(screen.getAllByTestId('heat-spot')).toHaveLength(heatSpots(onJug, PHOTO, 1).length);
+    expect(screen.getAllByTestId('heat-spot')).toHaveLength(2);
     errSpy.mockRestore();
   });
 
@@ -4774,6 +4778,29 @@ describe('App (hold map)', () => {
       expect(listHolds).toHaveBeenLastCalledWith('b1', PHOTO);
     });
 
+    it('shows the refreshed problems without waiting for the holds', async () => {
+      listProblems.mockResolvedValueOnce([onJug[0]]).mockResolvedValue(onJug);
+      render(<App />);
+      await screen.findByText('Jug One');
+      await waitFor(() => expect(listHolds).toHaveBeenCalledTimes(1));
+      listHolds.mockReturnValue(new Promise(() => {}));
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(await screen.findByText('Jug Two')).toBeInTheDocument();
+    });
+
+    it('keeps the refreshed problems when the holds fail to reload', async () => {
+      const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      listProblems.mockResolvedValueOnce([onJug[0]]).mockResolvedValue(onJug);
+      render(<App />);
+      await screen.findByText('Jug One');
+      await waitFor(() => expect(listHolds).toHaveBeenCalledTimes(1));
+      listHolds.mockRejectedValue(new Error('offline'));
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(await screen.findByText('Jug Two')).toBeInTheDocument();
+      await waitFor(() => expect(errSpy).toHaveBeenCalledWith('Could not reload the hold outlines:', expect.any(Error)));
+      errSpy.mockRestore();
+    });
+
     // Draws a hold at the centre, masked, and saves.
     const saveAtCentre = async () => {
       loadSegmenter.mockResolvedValue({ device: 'webgpu' });
@@ -4858,7 +4885,7 @@ describe('App (hold map)', () => {
     });
   });
 
-  it('"Wrong shape?" deletes the outline and adds one circle per hold, without a reload', async () => {
+  it('"Wrong shape?" adds one circle per hold, then deletes the outline, without a reload', async () => {
     const wide = { id: 'wide', outline: { kind: 'shape', points: [[0.3, 0.4], [0.7, 0.4], [0.7, 0.5], [0.3, 0.5]] } };
     const both = [SET('p1', 'Left', [{ x: 0.32, y: 0.45, type: 'hold' }]), SET('p2', 'Right', [{ x: 0.68, y: 0.45, type: 'hold' }]), SET('p3', 'Left Again', [{ x: 0.33, y: 0.45, type: 'hold' }])];
     listProblems.mockResolvedValue(both);
@@ -4875,14 +4902,42 @@ describe('App (hold map)', () => {
       fireEvent.click(wrapper, { clientX: 500, clientY: 450 });
       await user.click(await screen.findByText('Wrong shape?'));
       await user.click(screen.getByRole('button', { name: 'Split' }));
-      await waitFor(() => expect(addHold).toHaveBeenCalledTimes(2));
-      expect(deleteHold).toHaveBeenCalledWith('wide');
-      expect(deleteHold.mock.invocationCallOrder[0]).toBeLessThan(addHold.mock.invocationCallOrder[0]);
+      await waitFor(() => expect(deleteHold).toHaveBeenCalledWith('wide'));
+      expect(addHold).toHaveBeenCalledTimes(2);
+      expect(addHold.mock.invocationCallOrder[1]).toBeLessThan(deleteHold.mock.invocationCallOrder[0]);
       expect(addHold).toHaveBeenCalledWith('b1', PHOTO, expect.objectContaining({ kind: 'circle' }));
       await waitFor(() => expect(screen.getAllByTestId('heat-spot')).toHaveLength(2));
       expect(listHolds).toHaveBeenCalledTimes(1);
     } finally {
       window.Image = RealImage;
+    }
+  });
+
+  it('"Wrong shape?" leaves the outline alone when a circle fails to save', async () => {
+    const wide = { id: 'wide', outline: { kind: 'shape', points: [[0.3, 0.4], [0.7, 0.4], [0.7, 0.5], [0.3, 0.5]] } };
+    const both = [SET('p1', 'Left', [{ x: 0.32, y: 0.45, type: 'hold' }]), SET('p2', 'Right', [{ x: 0.68, y: 0.45, type: 'hold' }])];
+    listProblems.mockResolvedValue(both);
+    listPhotoProblems.mockResolvedValue(both);
+    listHolds.mockResolvedValue([wide]);
+    addHold.mockRejectedValue(new Error('insert failed'));
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const RealImage = window.Image;
+    window.Image = class { set src(_) { this.naturalWidth = 1000; this.naturalHeight = 1000; setTimeout(() => this.onload(), 0); } };
+    try {
+      render(<App />);
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole('button', { name: 'Board stats' }));
+      const wrapper = loadHeatmapPhoto();
+      await waitFor(() => expect(screen.getAllByTestId('heat-spot')).toHaveLength(1));
+      fireEvent.click(wrapper, { clientX: 500, clientY: 450 });
+      await user.click(await screen.findByText('Wrong shape?'));
+      await user.click(screen.getByRole('button', { name: 'Split' }));
+      expect(await screen.findByText("Couldn't split that hold. Try again.")).toBeInTheDocument();
+      expect(deleteHold).not.toHaveBeenCalled();
+      expect(screen.getAllByTestId('heat-spot')).toHaveLength(1);
+    } finally {
+      window.Image = RealImage;
+      errSpy.mockRestore();
     }
   });
 });
