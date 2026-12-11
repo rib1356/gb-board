@@ -16,26 +16,27 @@ export async function mapHolds({
 
   const added = [];
   let done = 0;
-  for (const tap of taps) {
-    if (isCancelled()) return { added, cancelled: true };
-    if (!holdForTap([...outlines, ...added], tap, aspect)) {
-      const mask = await segment.maskAtPoint(segmenter, embedding, tap.x, tap.y);
-      let outline = maskToOutline(mask, tap);
-      if (!outline || checkOutline(outline, problems, photoUrl, aspect) !== 'ok') {
-        outline = circleOutline(tap.x, tap.y, FALLBACK_RADIUS);
-      }
-      try {
+  try {
+    for (const tap of taps) {
+      if (isCancelled()) return { added, cancelled: true };
+      if (!holdForTap([...outlines, ...added], tap, aspect)) {
+        const mask = await segment.maskAtPoint(segmenter, embedding, tap.x, tap.y);
+        let outline = maskToOutline(mask, tap);
+        if (!outline || checkOutline(outline, problems, photoUrl, aspect) !== 'ok') {
+          outline = circleOutline(tap.x, tap.y, FALLBACK_RADIUS);
+        }
         added.push(save
           ? await addHold(boardId, photoUrl, outline)
           : { id: `preview-${added.length + 1}`, outline });
-      } catch (cause) {
-        const err = new Error(cause?.message ?? 'Saving a hold failed', { cause });
-        err.added = added;
-        throw err;
       }
+      done += 1;
+      onProgress?.({ done, total: taps.length });
     }
-    done += 1;
-    onProgress?.({ done, total: taps.length });
+  } catch (cause) {
+    // Rows already saved must reach the caller, or a rerun would duplicate them.
+    const err = new Error(cause?.message ?? 'Mapping holds failed', { cause });
+    err.added = added;
+    throw err;
   }
   return { added, cancelled: false };
 }

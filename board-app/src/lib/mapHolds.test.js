@@ -139,4 +139,17 @@ describe('mapHolds', () => {
     expect(err.added).toHaveLength(1);
     expect(err.added[0].id).toBe('row-1');
   });
+
+  it('rejects with .added and the cause when maskAtPoint fails after a save', async () => {
+    const boom = new Error('mask failed');
+    const segment = fakeSegment();
+    segment.maskAtPoint = vi.fn()
+      .mockImplementationOnce(async (_s, _e, x, y) => squareMask(x, y, 4))
+      .mockRejectedValueOnce(boom);
+    const err = await run({ problems: twoHolds, segment }).catch((e) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect(err.cause).toBe(boom);
+    expect(err.added).toHaveLength(1);
+    expect(err.added[0].id).toBe('row-1');
+  });
 });
