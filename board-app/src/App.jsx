@@ -16,6 +16,8 @@ import { firstAscents } from './lib/boardStats';
 import { ChalkRing, FaceShape, PinnedFace, VolumeMarks } from './HoldOverlays';
 import { isPinned, faceListLines, setFace, facesOnPhoto, faceHold, upgradeVolumes } from './lib/volumes';
 import { usePullToRefresh, PULL_THRESHOLD } from './usePullToRefresh';
+import { useSystemBack } from './useSystemBack';
+import { useEdgeSwipeBack } from './useEdgeSwipeBack';
 import WarmupScreen from './warmup/WarmupScreen';
 import WarmupEditor from './warmup/WarmupEditor';
 import WarmupRun from './warmup/WarmupRun';
@@ -256,6 +258,8 @@ export default function App() {
   const [addingClimber, setAddingClimber] = useState(false);
 
   const imgWrapRef = useRef(null);
+  // The whole page, which the iOS edge swipe slides with your finger.
+  const pageRef = useRef(null);
   // Where the list, logbook or stats were scrolled to when you headed off
   // somewhere, keyed by view, so going back lands you on the same spot instead
   // of wherever the screen you're leaving left off.
@@ -1119,12 +1123,54 @@ export default function App() {
   const isTweaksView = view === 'tweaks' || view.startsWith('injury') || view.startsWith('move');
   // A session that runs out while Rob is in Tweaks brings the password sheet back.
   const sessionGone = isTweaksView && tweaks.status === 'signed-out';
-  const [backTarget, backLabel] = view === 'tweaks' ? ['list', 'Board']
-    : view === 'volumes' || view === 'injury' || view === 'injury-new' || view.startsWith('move') ? ['tweaks', 'Tweaks']
-    : view === 'new' && fixing ? ['move-check', 'Move problems']
-    : view === 'injury-edit' && currentInjury ? ['injury', injuryTitle(currentInjury)]
-    : view === 'detail' ? [backTo, backTo === 'logbook' ? 'Logbook' : backTo === 'stats' ? 'Stats' : 'Board']
-    : ['list', 'Board'];
+  // Where the Back link goes from a screen (`fix`: moving a problem's holds).
+  const backTargetOf = (v, fix) => (v === 'tweaks' ? 'list'
+    : v === 'volumes' || v === 'injury' || v === 'injury-new' || v.startsWith('move') ? 'tweaks'
+    : v === 'new' && fix ? 'move-check'
+    : v === 'injury-edit' && currentInjury ? 'injury'
+    : v === 'detail' ? backTo
+    : 'list');
+  const backTarget = backTargetOf(view, fixing);
+  const backLabel = backTarget === 'tweaks' ? 'Tweaks'
+    : backTarget === 'move-check' ? 'Move problems'
+    : backTarget === 'injury' ? injuryTitle(currentInjury)
+    : backTarget === 'logbook' ? 'Logbook'
+    : backTarget === 'stats' ? 'Stats'
+    : 'Board';
+  // The header's Back link. Android's back button and the iOS edge swipe do
+  // the same, so all three land in the same place.
+  const goBack = () => {
+    setSelectedId(null); setEditingId(null); setFixing(null);
+    holdPageHeight();
+    setView(backTarget);
+  };
+  // Closing the password sheet: one that came back because the session ran
+  // out mid-Tweaks also leaves Tweaks, since it's locked again.
+  const closeUnlock = () => {
+    setUnlocking(false);
+    if (isTweaksView) {
+      setCheckinSheet(null);
+      setView('list');
+    }
+  };
+  // The running warm-up has no Back link -- it ends with its own Discard or Finish.
+  const canGoBack = view !== 'list' && view !== 'warmup-run';
+  const sheetOpen = !!sheetInjury || unlocking || sessionGone;
+  // Android back closes an open sheet first, rather than leaving the screen
+  // underneath with the sheet still up.
+  const handleSystemBack = () => {
+    if (sheetInjury) setCheckinSheet(null);
+    else if (unlocking || sessionGone) closeUnlock();
+    else if (canGoBack) goBack();
+  };
+  // How many backs it takes to reach the list from here -- an open sheet is one
+  // more -- so Android's back walks the same way as the Back link.
+  let backDepth = sheetOpen ? 1 : 0;
+  for (let v = view, fix = fixing; v !== 'list' && backDepth < 10; v = backTargetOf(v, fix), fix = null) {
+    backDepth += 1;
+  }
+  useSystemBack(backDepth, handleSystemBack);
+  useEdgeSwipeBack(canGoBack && !sheetOpen, goBack, pageRef);
   // With nobody picked, Unsent falls back to unsent by anyone.
   const visibleProblems = sortAndFilterProblems(shownProblems, {
     sort, unsentOnly, search, sentIds: currentClimber ? sentProblemIds(boardTicks, currentClimber.name) : null,
@@ -1162,7 +1208,7 @@ export default function App() {
   }
 
   return (
-    <div style={{ background: '#17181A', minHeight: '100vh', fontFamily: "'Inter', sans-serif", color: '#EDEAE3' }}>
+    <div ref={pageRef} style={{ background: '#17181A', minHeight: '100vh', fontFamily: "'Inter', sans-serif", color: '#EDEAE3' }}>
       <style>{fontImport}</style>
 
       {sheetInjury && (
@@ -1192,13 +1238,7 @@ export default function App() {
             }
             return ok;
           }}
-          onClose={() => {
-            setUnlocking(false);
-            if (isTweaksView) {
-              setCheckinSheet(null);
-              setView('list');
-            }
-          }}
+          onClose={closeUnlock}
         />
       )}
 
@@ -1209,7 +1249,7 @@ export default function App() {
           ) : view === 'warmup-run' ? (
             <h1 style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 32, letterSpacing: 1.5, margin: 0, color: '#EDEAE3' }}>WARM-UP</h1>
           ) : (
-            <button onClick={() => { setSelectedId(null); setEditingId(null); setFixing(null); holdPageHeight(); setView(backTarget); }} style={{ display: 'flex', alignItems: 'center', gap: 4, background: 'none', border: 'none', color: '#C08552', fontFamily: "'Inter'", fontWeight: 600, fontSize: 15, cursor: 'pointer', padding: 0 }}>
+            <button onClick={goBack} style={{ display: 'flex', alignItems: 'center', gap: 4, background: 'none', border: 'none', color: '#C08552', fontFamily: "'Inter'", fontWeight: 600, fontSize: 15, cursor: 'pointer', padding: 0 }}>
               <ChevronLeft size={18} /> {backLabel}
             </button>
           )}

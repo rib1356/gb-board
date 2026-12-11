@@ -69,6 +69,7 @@ import { LONG_PRESS_MS } from './tweaks/useLongPress';
 import { addDays, localDate } from './lib/dates';
 import { todayISO } from './lib/warmup';
 import { shortDate, dayLabel } from './lib/injuries';
+import { SWIPE_ANIM_MS } from './useEdgeSwipeBack';
 import App from './App';
 
 const BOARD = { id: 'b1', name: 'Home Board', photo_url: null };
@@ -4388,5 +4389,130 @@ describe('App (move problems)', () => {
     })));
     expect(updateProblem).not.toHaveBeenCalled();
     expect(await screen.findByText('2 of 2 · 1 moved')).toBeInTheDocument();
+  });
+});
+
+describe('App (system back and edge swipe)', () => {
+  const PROBLEMS = [
+    { id: 'p1', name: 'Gaston Traverse', grade: 'V5', setter: 'Rob', notes: 'Match on the sloper', holds: [], send_count: 1, created_at: '2026-09-01T12:00:00Z' },
+    { id: 'p2', name: 'Pinchin', grade: 'V6', setter: 'Rob', notes: 'Squeeze the arete', holds: [], send_count: 0, created_at: '2026-09-17T12:00:00Z' },
+  ];
+
+  // Chrome's rule for its own back button (Chromium's
+  // docs/history_manipulation_intervention.md): a history entry added without a
+  // tap since the last back or forward marks every entry of the page as one to
+  // skip, until the next tap. With every entry skipped, Android's back closes the
+  // app. jsdom doesn't do this, so these tests do.
+  const TAPS = ['pointerup', 'touchend', 'mousedown', 'keydown', 'click'];
+  let tappedSinceMove;
+  let allSkipped;
+  let pushState;
+  const onTap = () => { tappedSinceMove = true; allSkipped = false; };
+  const onMove = () => { tappedSinceMove = false; };
+
+  // What Android's back button does: the browser steps back through history.
+  const androidBack = () => act(async () => {
+    if (allSkipped) throw new Error('Android would close the app here: every history entry was added without a tap');
+    window.history.back();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  });
+  // The pause a person takes between taps, long enough for a quiet history move to land.
+  const pause = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+
+  beforeEach(() => {
+    listProblems.mockResolvedValue(PROBLEMS);
+    tappedSinceMove = false;
+    allSkipped = false;
+    const push = window.history.pushState.bind(window.history);
+    pushState = vi.spyOn(window.history, 'pushState').mockImplementation((...args) => {
+      if (!tappedSinceMove) allSkipped = true;
+      push(...args);
+    });
+    for (const type of TAPS) window.addEventListener(type, onTap, true);
+    window.addEventListener('popstate', onMove, true);
+  });
+
+  afterEach(() => {
+    delete navigator.standalone;
+    pushState.mockRestore();
+    for (const type of TAPS) window.removeEventListener(type, onTap, true);
+    window.removeEventListener('popstate', onMove, true);
+  });
+
+  it('Android back from a problem returns to the board list', async () => {
+    render(<App />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByText('Gaston Traverse'));
+    expect(await screen.findByText('Match on the sloper')).toBeInTheDocument();
+    await androidBack();
+    expect(await screen.findByText('THE BOARD')).toBeInTheDocument();
+    expect(screen.queryByText('Match on the sloper')).toBeNull();
+  });
+
+  it('Android back from a problem opened in Stats returns to Stats, then the list', async () => {
+    render(<App />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Board stats' }));
+    await user.click(await screen.findByRole('button', { name: /Pinchin/ }));
+    expect(await screen.findByRole('heading', { name: 'Pinchin' })).toBeInTheDocument();
+    await androidBack();
+    expect(await screen.findByRole('heading', { name: 'Board stats' })).toBeInTheDocument();
+    await androidBack();
+    expect(await screen.findByText('THE BOARD')).toBeInTheDocument();
+  });
+
+  it('Android back works on a second problem after leaving the first by the Back link', async () => {
+    render(<App />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByText('Gaston Traverse'));
+    await user.click(await screen.findByRole('button', { name: 'Board' }));
+    await pause();
+    await user.click(await screen.findByText('Pinchin'));
+    expect(await screen.findByText('Squeeze the arete')).toBeInTheDocument();
+    await androidBack();
+    expect(await screen.findByText('THE BOARD')).toBeInTheDocument();
+    expect(screen.queryByText('Squeeze the arete')).toBeNull();
+  });
+
+  it('Android back closes the password sheet on the list and stays on the list', async () => {
+    render(<App />);
+    await holdTitle();
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    await androidBack();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText('THE BOARD')).toBeInTheDocument();
+  });
+
+  // Chrome only lets a page add history on a tap, so back is caught once per tap:
+  // the next tap on the run sets it up again.
+  it('Android back during a running warm-up stays on it, and the next tap catches back again', async () => {
+    getOrCreateBoard.mockResolvedValue({ ...BOARD, warmup: [{ grade: 'V5', problemId: 'p1' }] });
+    listClimbers.mockResolvedValue([{ id: 'c1', name: 'Rob' }]);
+    localStorage.setItem('board-app:currentClimberId', 'c1');
+    render(<App />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: /warm-up/i }));
+    await user.click(await screen.findByRole('button', { name: 'Start warm-up' }));
+    expect(await screen.findByText('WARM-UP')).toBeInTheDocument();
+    await androidBack();
+    expect(screen.getByText('WARM-UP')).toBeInTheDocument();
+    expect(window.history.state?.boardDepth ?? 0).toBe(0);
+    await user.click(screen.getByText('WARM-UP'));
+    expect(window.history.state?.boardDepth).toBe(1);
+    await androidBack();
+    expect(screen.getByText('WARM-UP')).toBeInTheDocument();
+  });
+
+  it('swiping in from the left edge on the home-screen app goes back to the list', async () => {
+    Object.defineProperty(navigator, 'standalone', { value: true, configurable: true });
+    render(<App />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByText('Gaston Traverse'));
+    expect(await screen.findByText('Match on the sloper')).toBeInTheDocument();
+    fireEvent.touchStart(document.body, { touches: [{ clientX: 5, clientY: 300 }] });
+    fireEvent.touchMove(document.body, { touches: [{ clientX: 600, clientY: 300 }] });
+    fireEvent.touchEnd(document.body, { touches: [], changedTouches: [{ clientX: 600, clientY: 300 }] });
+    await act(() => new Promise((resolve) => setTimeout(resolve, SWIPE_ANIM_MS + 20)));
+    expect(await screen.findByText('THE BOARD')).toBeInTheDocument();
   });
 });
