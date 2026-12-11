@@ -1,5 +1,9 @@
 import { useId, useMemo, useState } from 'react';
-import { heatSpots, HEAT_BANDS, heatBand } from '../lib/heatmap';
+import { HEAT_BANDS, heatBand } from '../lib/heatmap';
+import { mapSpots, pickHold, needsMapping } from '../lib/holdMap';
+import { pointFromClientCoords } from '../lib/holds';
+import HoldProblems from './HoldProblems';
+import MapHoldsButton from './MapHoldsButton';
 
 const muted = '#8b8d91';
 const R = 28; // glow radius in viewBox units (the viewBox is 1000 wide): about one hold
@@ -10,14 +14,45 @@ const R = 28; // glow radius in viewBox units (the viewBox is 1000 wide): about 
 // underneath stays visible; the photo itself is never darkened.
 const BAND_COLORS = ['#ffe14d', '#ff9a1f', '#e8361c', '#8e0d52'];
 
-export default function Heatmap({ problems, photoUrl }) {
+const NO_OUTLINES = [];
+
+// A real outline is traced; anything else (circle, volume side, unmapped
+// group) gets a ring.
+function Highlight({ spot, aspect }) {
+  const stroke = { fill: 'none', stroke: '#fff', strokeWidth: 4, strokeLinejoin: 'round' };
+  if (spot.outline?.kind === 'shape') {
+    const pts = spot.outline.points.map(([x, y]) => `${x * 1000},${y * 1000 * aspect}`).join(' ');
+    return <polygon data-testid="hold-highlight" points={pts} {...stroke} />;
+  }
+  const r = spot.outline?.kind === 'circle' ? spot.outline.r * 1000 : R;
+  return <circle data-testid="hold-highlight" cx={spot.x * 1000} cy={spot.y * 1000 * aspect} r={r} {...stroke} />;
+}
+
+export default function Heatmap({
+  problems, photoUrl, outlines = NO_OUTLINES, pickedPoint = null,
+  onPickPoint = () => {}, onOpenProblem = () => {}, onSplitHold = () => {}, onMapHolds = () => Promise.resolve(),
+}) {
   const [aspect, setAspect] = useState(null); // photo height / width, once loaded
   const uid = useId().replace(/:/g, '');
+  const outlineList = useMemo(() => outlines.map((o) => ({ id: o.id, outline: o.outline })), [outlines]);
   const spots = useMemo(
-    () => (aspect ? heatSpots(problems, photoUrl, aspect) : []),
-    [problems, photoUrl, aspect],
+    () => (aspect ? mapSpots(problems, photoUrl, outlineList, aspect) : []),
+    [problems, photoUrl, outlineList, aspect],
   );
   const max = spots.reduce((m, s) => Math.max(m, s.heat), 0);
+  // Resolved on every render, so the pick survives Stats being remounted.
+  const picked = useMemo(
+    () => (aspect && pickedPoint ? pickHold(pickedPoint, spots, outlineList, aspect) : null),
+    [aspect, pickedPoint, spots, outlineList],
+  );
+  const mapNeeded = aspect ? needsMapping(problems, photoUrl, outlineList, aspect) : false;
+
+  const onClick = (e) => {
+    if (!aspect) return;
+    const point = pointFromClientCoords(e.currentTarget.getBoundingClientRect(), e.clientX, e.clientY);
+    const hit = pickHold(point, spots, outlineList, aspect);
+    onPickPoint(!hit || (picked && hit.key === picked.key) ? null : point);
+  };
 
   const onLoad = (e) => {
     const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
@@ -26,7 +61,7 @@ export default function Heatmap({ problems, photoUrl }) {
 
   return (
     <div style={{ padding: '10px 0 12px' }}>
-      <div style={{ position: 'relative', lineHeight: 0, borderRadius: 8, overflow: 'hidden' }}>
+      <div onClick={onClick} style={{ position: 'relative', lineHeight: 0, borderRadius: 8, overflow: 'hidden' }}>
         <img
           src={photoUrl}
           alt="Board heatmap"
@@ -58,6 +93,7 @@ export default function Heatmap({ problems, photoUrl }) {
                 fill={`url(#${uid}-g${heatBand(s.heat)})`}
               />
             ))}
+            {picked && <Highlight spot={picked} aspect={aspect} />}
           </svg>
         )}
       </div>
@@ -76,6 +112,8 @@ export default function Heatmap({ problems, photoUrl }) {
         )}
         <div>No glow: never used as a handhold</div>
       </div>
+      {picked && <HoldProblems spot={picked} problems={problems} onOpen={onOpenProblem} onSplit={onSplitHold} />}
+      <MapHoldsButton show={mapNeeded} onMapHolds={onMapHolds} />
     </div>
   );
 }

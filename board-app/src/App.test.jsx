@@ -1852,7 +1852,7 @@ describe('App (board stats)', () => {
     listProblems.mockResolvedValue(PROBLEMS.map((p) => ({ ...p, photo_url: 'photo-1', holds: [{ x: 0.4, y: 0.4, type: 'hold' }] })));
     await openStats();
     expect(screen.getByRole('heading', { name: 'Heatmap' })).toBeInTheDocument();
-    expect(screen.getByText('no glow = free to set on')).toBeInTheDocument();
+    expect(screen.getByText('no glow = free to set on · tap a hold to see its problems')).toBeInTheDocument();
     const h3s = screen.getAllByRole('heading', { level: 3 });
     expect(h3s[h3s.length - 1]).toHaveTextContent('Heatmap');
   });

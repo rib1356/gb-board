@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, fireEvent, within, act } from '@testing-library/react';
 import Heatmap from './Heatmap';
 import BoardStatsScreen from './BoardStatsScreen';
 
@@ -95,5 +95,136 @@ describe('Heatmap', () => {
     render(<Heatmap problems={[P('1', [H(0.5, 0.5)], 'photo-old')]} photoUrl="photo-1" />);
     loadPhoto();
     expect(screen.queryAllByTestId('heat-spot')).toHaveLength(0);
+  });
+
+  describe('hold search', () => {
+    const jug = { id: 'jug', outline: { kind: 'shape', points: [[0.4, 0.4], [0.5, 0.4], [0.5, 0.5], [0.4, 0.5]] } };
+    const ring = { id: 'ring', outline: { kind: 'circle', x: 0.8, y: 0.2, r: 0.03 } };
+    const G = (id, grade, holds) => ({ ...P(id, holds), name: `Prob ${id}`, grade });
+    const onJug = [
+      G('1', 'V5', [H(0.42, 0.42)]),
+      G('2', 'V3', [H(0.46, 0.46)]),
+      G('3', 'V4', [H(0.44, 0.48)]),
+    ];
+    const wrapper = () => screen.getByRole('img', { name: 'Board heatmap' }).parentElement;
+    const click = (x, y) => {
+      const w = wrapper();
+      w.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1000, height: 1000, right: 1000, bottom: 1000 });
+      fireEvent.click(w, { clientX: x * 1000, clientY: y * 1000 });
+    };
+    const setup = (props = {}) => {
+      const fns = { onPickPoint: vi.fn(), onOpenProblem: vi.fn(), onSplitHold: vi.fn(() => Promise.resolve()), onMapHolds: vi.fn(() => Promise.resolve()) };
+      render(<Heatmap problems={onJug} photoUrl="photo-1" outlines={[jug]} pickedPoint={null} {...fns} {...props} />);
+      loadPhoto();
+      return fns;
+    };
+
+    it('draws one glow for a hold tapped by three problems, and picking it reports the point', () => {
+      const { onPickPoint } = setup();
+      expect(screen.getAllByTestId('heat-spot')).toHaveLength(1);
+      click(0.45, 0.45);
+      expect(onPickPoint).toHaveBeenCalledWith({ x: 0.45, y: 0.45 });
+    });
+
+    it('does nothing on a click before the photo has loaded', () => {
+      const onPickPoint = vi.fn();
+      render(<Heatmap problems={onJug} photoUrl="photo-1" outlines={[jug]} pickedPoint={null} onPickPoint={onPickPoint} />);
+      click(0.45, 0.45);
+      expect(onPickPoint).not.toHaveBeenCalled();
+    });
+
+    it('highlights the picked outline and lists its problems, easiest first', () => {
+      const { onOpenProblem } = setup({ pickedPoint: { x: 0.45, y: 0.45 } });
+      expect(screen.getByTestId('hold-highlight').tagName.toLowerCase()).toBe('polygon');
+      expect(screen.getByText('Used by 3 problems')).toBeInTheDocument();
+      const rows = screen.getAllByRole('button').filter((b) => /^V\d/.test(b.textContent));
+      expect(rows.map((r) => r.textContent)).toEqual(['V3Prob 2', 'V4Prob 3', 'V5Prob 1']);
+      fireEvent.click(rows[0]);
+      expect(onOpenProblem).toHaveBeenCalledWith('2');
+    });
+
+    it('rings a picked volume side', () => {
+      const face = { volumeId: 'v1', faceId: 'f1', label: 'Vol', points: [] };
+      const problems = [G('9', 'V2', [{ x: 0.2, y: 0.7, type: 'hold', face }])];
+      setup({ problems, outlines: [], pickedPoint: { x: 0.2, y: 0.7 } });
+      expect(screen.getByTestId('hold-highlight').tagName.toLowerCase()).toBe('circle');
+      expect(screen.getByText('Used by 1 problem')).toBeInTheDocument();
+    });
+
+    it('says so for a mapped hold only a deleted problem used', () => {
+      // Deleted problems never reach the heatmap, so the ring outline has no live taps.
+      setup({ outlines: [jug, ring], pickedPoint: { x: 0.8, y: 0.2 } });
+      expect(screen.getAllByTestId('heat-spot')).toHaveLength(1);
+      expect(screen.getByTestId('hold-highlight').tagName.toLowerCase()).toBe('circle');
+      expect(screen.getByText('No problems use this hold yet')).toBeInTheDocument();
+    });
+
+    it('clears the pick on empty wall or on the picked hold', () => {
+      const { onPickPoint } = setup({ pickedPoint: { x: 0.45, y: 0.45 } });
+      click(0.1, 0.9);
+      expect(onPickPoint).toHaveBeenLastCalledWith(null);
+      click(0.41, 0.49);
+      expect(onPickPoint).toHaveBeenLastCalledWith(null);
+      expect(onPickPoint).toHaveBeenCalledTimes(2);
+    });
+
+    it('offers "Wrong shape?" for a shape but not for a circle', () => {
+      setup({ pickedPoint: { x: 0.45, y: 0.45 } });
+      expect(screen.getByText('Wrong shape?')).toBeInTheDocument();
+    });
+
+    it('does not offer "Wrong shape?" for a round fallback', () => {
+      const problems = [G('8', 'V1', [H(0.8, 0.2)])];
+      setup({ problems, outlines: [ring], pickedPoint: { x: 0.8, y: 0.2 } });
+      expect(screen.getByText('Used by 1 problem')).toBeInTheDocument();
+      expect(screen.queryByText('Wrong shape?')).toBeNull();
+    });
+
+    it('cancels a split without calling anything', () => {
+      const { onSplitHold } = setup({ pickedPoint: { x: 0.45, y: 0.45 } });
+      fireEvent.click(screen.getByText('Wrong shape?'));
+      expect(screen.getByText('Split into separate holds?')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(onSplitHold).not.toHaveBeenCalled();
+      expect(screen.queryByText('Split into separate holds?')).toBeNull();
+    });
+
+    it('splits the hold once confirmed', () => {
+      const { onSplitHold } = setup({ pickedPoint: { x: 0.45, y: 0.45 } });
+      fireEvent.click(screen.getByText('Wrong shape?'));
+      fireEvent.click(screen.getByRole('button', { name: 'Split' }));
+      expect(onSplitHold).toHaveBeenCalledWith('jug');
+    });
+
+    it('shows "Map the holds" while a tap is uncovered, and not once all are covered', () => {
+      const problems = [...onJug, G('4', 'V1', [H(0.1, 0.1)])];
+      const { rerender } = render(<Heatmap problems={problems} photoUrl="photo-1" outlines={[jug]} onMapHolds={() => Promise.resolve()} />);
+      loadPhoto();
+      expect(screen.getByRole('button', { name: 'Map the holds' })).toBeInTheDocument();
+      expect(screen.getByText('Best on a computer: this outlines every hold in one go.')).toBeInTheDocument();
+      rerender(<Heatmap problems={problems} photoUrl="photo-1" outlines={[jug, { id: 'x', outline: { kind: 'circle', x: 0.1, y: 0.1, r: 0.03 } }]} onMapHolds={() => Promise.resolve()} />);
+      expect(screen.queryByRole('button', { name: 'Map the holds' })).toBeNull();
+    });
+
+    it('shows progress while mapping', async () => {
+      let report;
+      let finish;
+      const onMapHolds = vi.fn((cb) => { report = cb; return new Promise((r) => { finish = r; }); });
+      render(<Heatmap problems={onJug} photoUrl="photo-1" outlines={[]} onMapHolds={onMapHolds} />);
+      loadPhoto();
+      fireEvent.click(screen.getByRole('button', { name: 'Map the holds' }));
+      expect(onMapHolds).toHaveBeenCalledTimes(1);
+      act(() => report({ done: 2, total: 5 }));
+      expect(screen.getByText('Mapping holds… 2 of 5')).toBeInTheDocument();
+      await act(async () => finish());
+    });
+
+    it('shows the error copy when mapping fails', async () => {
+      const onMapHolds = vi.fn(() => Promise.reject(new Error('boom')));
+      render(<Heatmap problems={onJug} photoUrl="photo-1" outlines={[]} onMapHolds={onMapHolds} />);
+      loadPhoto();
+      fireEvent.click(screen.getByRole('button', { name: 'Map the holds' }));
+      expect(await screen.findByText("Couldn't finish mapping. Try again.")).toBeInTheDocument();
+    });
   });
 });

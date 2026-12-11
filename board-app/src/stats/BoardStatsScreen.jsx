@@ -4,11 +4,10 @@ import {
 } from '../lib/boardStats';
 import { problemsOnPhoto } from '../lib/heatmap';
 import Heatmap from './Heatmap';
+import ProblemRow from './ProblemRow';
 import { monthOf, previousMonth, nextMonth, monthName } from '../lib/dates';
 import { formatShortDate, sectionHeading } from '../ui';
-import { gradeLabel } from '../lib/problemList';
 
-const mono = "'JetBrains Mono', monospace";
 const muted = '#8b8d91';
 const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const cellStyle = { padding: '8px 0', borderTop: '1px solid #2A2B2E', textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: '#c7c8cb' };
@@ -18,30 +17,10 @@ function Section({ title, note, children }) {
     <section style={{ marginTop: 18 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10, marginBottom: 8 }}>
         <h3 style={{ ...sectionHeading, margin: 0 }}>{title}</h3>
-        {note && <span style={{ fontSize: 11.5, color: muted, whiteSpace: 'nowrap' }}>{note}</span>}
+        {note && <span style={{ fontSize: 11.5, color: muted, textAlign: 'right' }}>{note}</span>}
       </div>
       <div style={{ background: '#232427', border: '1px solid #2A2B2E', borderRadius: 12, padding: '2px 12px' }}>{children}</div>
     </section>
-  );
-}
-
-// meta sits on the right; sub, when given, goes on a second line under the
-// name so a long detail never squeezes the name out.
-function ProblemRow({ problem, meta, sub, extra, first, onOpen }) {
-  return (
-    <button onClick={() => onOpen(problem.id)} style={{
-      width: '100%', display: 'flex', alignItems: 'center', gap: 9, background: 'none', border: 'none',
-      borderTop: first ? 'none' : '1px solid #2A2B2E', color: '#EDEAE3', padding: '10px 0', cursor: 'pointer',
-      textAlign: 'left', fontFamily: "'Inter'", fontSize: 13.5,
-    }}>
-      <span style={{ minWidth: 24, flexShrink: 0, fontFamily: mono, fontSize: 12, fontWeight: 700, color: problem.gradeProvisional ? '#8b8d91' : '#D9552B' }}>{gradeLabel(problem) || '–'}</span>
-      <span style={{ flex: 1, minWidth: 0 }}>
-        <span style={{ display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{problem.name}</span>
-        {sub && <span style={{ display: 'block', marginTop: 2, fontSize: 12, color: muted }}>{sub}</span>}
-      </span>
-      {extra}
-      {meta && <span style={{ fontSize: 12, color: muted, whiteSpace: 'nowrap' }}>{meta}</span>}
-    </button>
   );
 }
 
@@ -80,7 +59,10 @@ function CrewBoard({ rows }) {
   );
 }
 
-export default function BoardStatsScreen({ problems, ticks, climberCount, today, votes, photoUrl, onOpenProblem }) {
+export default function BoardStatsScreen({
+  problems, ticks, climberCount, today, votes, photoUrl, onOpenProblem,
+  outlines = [], pickedPoint = null, onPickPoint, onSplitHold, onMapHolds,
+}) {
   const month = monthOf(today);
   const stats = useMemo(() => ({
     crew: crewBoard(problems, ticks, month),
@@ -164,8 +146,18 @@ export default function BoardStatsScreen({ problems, ticks, climberCount, today,
       )}
 
       {problemsOnPhoto(problems, photoUrl).length > 0 && (
-        <Section title="Heatmap" note="no glow = free to set on">
-          <Heatmap key={photoUrl} problems={problems} photoUrl={photoUrl} />
+        <Section title="Heatmap" note="no glow = free to set on · tap a hold to see its problems">
+          <Heatmap
+            key={photoUrl}
+            problems={problems}
+            photoUrl={photoUrl}
+            outlines={outlines}
+            pickedPoint={pickedPoint}
+            onPickPoint={onPickPoint}
+            onOpenProblem={onOpenProblem}
+            onSplitHold={onSplitHold}
+            onMapHolds={onMapHolds}
+          />
         </Section>
       )}
     </div>
