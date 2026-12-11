@@ -118,4 +118,15 @@ describe('useSystemBack', () => {
     expect(onBack).not.toHaveBeenCalled();
     expect(pushState).toHaveBeenCalledTimes(1);
   });
+
+  // Each entry goes in once the new screen has scrolled to the top, so the
+  // browser files 0 against the list and puts the page back there on every
+  // step back -- over the app's own scroll to your spot.
+  it('leaves putting the scroll back to the app while it keeps entries', () => {
+    window.history.scrollRestoration = 'auto';
+    const { unmount } = renderBack(0);
+    expect(window.history.scrollRestoration).toBe('manual');
+    unmount();
+    expect(window.history.scrollRestoration).toBe('auto');
+  });
 });

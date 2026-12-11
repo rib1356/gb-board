@@ -26,6 +26,12 @@ export function useSystemBack(depth, onBack) {
   });
 
   useEffect(() => {
+    // Each entry goes in once the new screen has scrolled to the top, so the
+    // browser would file 0 against the screen you left and put the page back
+    // there on every step back -- after the app had scrolled to your spot.
+    // The app keeps its own scroll spots, so the browser keeps out of it.
+    const restoration = window.history.scrollRestoration;
+    window.history.scrollRestoration = 'manual';
     // A reload can start the app partway up its own entries.
     let have = window.history.state?.boardDepth ?? 0;
     // Our own quiet step back is on its way: it's tidying up, not someone
@@ -76,6 +82,7 @@ export function useSystemBack(depth, onBack) {
     for (const type of TAPS) window.addEventListener(type, onTap, true);
     window.addEventListener('popstate', onPopState);
     return () => {
+      window.history.scrollRestoration = restoration;
       live = false;
       for (const type of TAPS) window.removeEventListener(type, onTap, true);
       window.removeEventListener('popstate', onPopState);
