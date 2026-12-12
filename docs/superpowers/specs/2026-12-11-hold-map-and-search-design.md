@@ -114,14 +114,35 @@ An outline comes from `maskAtPoint` at the tap. SAM sometimes returns a shape
 much bigger than the hold, such as a whole volume or panel, or two holds that
 touch. Before saving, an outline is rejected when:
 
-1. it holds two or more hand taps from the same problem. A problem never uses
-   one hold twice, so the outline must cover two holds; or
+1. it covers two or more holds of the same problem. A problem's start taps
+   count as one hold, and so do its finish taps, because matched hands can
+   sit on one big hold. Every other hand tap counts as its own hold. A
+   problem never uses one hold twice, so the outline must cover two holds; or
 2. its area is above a size cap. The builder sets the cap from the largest
    real holds on the photo, and records it in a named constant.
 
 A rejected tap gets a small round outline instead, about the size of today's
 merge radius. So it still has a place in the map, and it can't swallow its
-neighbours.
+neighbours. The same goes for a tap whose traced outline doesn't contain the
+tap itself.
+
+### Which hold a tap is on
+
+Taps often land a few pixels off a hold's edge. A tap is on:
+
+1. the real outline that contains it (smallest wins); otherwise
+2. the round fallback that contains it (smallest wins); otherwise
+3. the real outline whose edge is within `TAP_SLOP` (0.006 of the photo
+   width, about 8 px), nearest first; otherwise
+4. no hold yet.
+
+Every count, pick and check uses this one rule. Mapping and saving skip a tap
+only when an outline truly contains it. A tap that is only near an edge still
+gets its own outline made. Nothing is saved for it if SAM finds no outline
+under it, or if the new outline is the same hold as the near one (either
+outline's centre is inside the other). So a stray tap joins its hold, and a
+small hold right beside a bigger one still gets its own outline. These rules
+came from the first preview on the live photo (2026-12-11).
 
 ### Building the map: "Map the holds"
 
@@ -185,7 +206,7 @@ are unchanged.
 
 On the Stats heatmap, tapping the photo picks the hold under your finger:
 
-- the mapped hold whose outline contains the tap (smallest wins);
+- the mapped hold the tap is on, by the rule above;
 - otherwise the nearest glow, volume side or unmapped group, within a
   finger-sized distance;
 - otherwise nothing. Any current pick is cleared.
@@ -218,10 +239,11 @@ the picked hold has a real outline (not a round fallback), a small
 "Wrong shape?" link sits under its list. Tapping it asks once ("Split into
 separate holds?"). On yes:
 
-1. The outline is deleted.
-2. The hand taps it covered, on any problem on the current photo, deleted or
+1. The hand taps it covered, on any problem on the current photo, deleted or
    not, are grouped by today's distance rule.
-3. Each group gets a round fallback outline at its centre.
+2. Each group gets a round fallback outline at its centre.
+3. The outline is deleted. The circles go in first, so a failed save never
+   leaves taps with no hold; a real outline beats a circle until it's gone.
 
 The holds come apart straight away. "Map the holds" sees those taps as
 covered, so it never redraws the bad shape. The pick moves to the hold under

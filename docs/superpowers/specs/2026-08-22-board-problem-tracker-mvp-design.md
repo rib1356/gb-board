@@ -95,6 +95,18 @@ create table problems (
 -- Added 2026-11-27: a list of { photo_url, holds, mask_url, moved_at }, newest last.
 -- alter table problems add column moved_from jsonb;
 
+-- Hold map
+create table holds (
+  id uuid primary key default gen_random_uuid(),
+  board_id uuid not null references boards(id) on delete cascade,
+  photo_url text not null,   -- the wall photo this outline is drawn on
+  outline jsonb not null,    -- the hold's shape, in photo fractions
+  created_at timestamptz not null default now()
+);
+create index on holds (board_id, photo_url);
+alter table holds disable row level security;
+grant select, insert, update, delete on public.holds to anon, authenticated, service_role;
+
 -- Tweaks (Rob's private injury log)
 begin;
 

@@ -1,6 +1,9 @@
 import { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { Camera, Plus, ChevronLeft, Check, Trash2, CircleDot, Loader2, Star, Pencil, CheckCircle2, Flame, RefreshCw, StarHalf, CalendarDays, Trophy, Zap, Search, X } from 'lucide-react';
-import { getOrCreateBoard, listProblems, uploadBoardPhoto, uploadProblemMask, createProblem, deleteProblem, updateProblem, setProblemGrade, restoreProblem, listTicks, listBoardTicks, listBoardVotes, listBoardProjectSessions, addProjectSession, removeProjectSession, saveVote, createTick, deleteTick, listClimbers, createClimber, listWarmupSessions, saveWarmup, saveVolumes, createWarmupSession, deleteWarmupSession, uploadMaskFile, moveProblem, saveAlignments } from './lib/board';
+import { getOrCreateBoard, listProblems, uploadBoardPhoto, uploadProblemMask, createProblem, deleteProblem, updateProblem, setProblemGrade, restoreProblem, listTicks, listBoardTicks, listBoardVotes, listBoardProjectSessions, addProjectSession, removeProjectSession, saveVote, createTick, deleteTick, listClimbers, createClimber, listWarmupSessions, saveWarmup, saveVolumes, createWarmupSession, deleteWarmupSession, uploadMaskFile, moveProblem, saveAlignments, listHolds, addHold, deleteHold, listPhotoProblems } from './lib/board';
+import { outlinesForSavedHolds, splitOutline } from './lib/holdMap';
+import { maskToOutline } from './lib/outline';
+import { mapHolds } from './lib/mapHolds';
 import { getStoredClimberId, setStoredClimberId } from './lib/climberStorage';
 import { getProjectsCollapsed, setProjectsCollapsed } from './lib/projectsStorage';
 import { resizeFileToBlob } from './lib/image';
@@ -55,6 +58,18 @@ import { checkinsFor } from './lib/checkins';
 // just browsing existing problems, and this is the biggest chunk in the
 // bundle by far.
 const loadSegmentModule = () => import('./lib/segment');
+
+// A photo's height / width, from the browser's copy of it.
+const loadPhotoAspect = (url) => new Promise((resolve, reject) => {
+  const img = new Image();
+  img.onload = () => (img.naturalWidth > 0 ? resolve(img.naturalHeight / img.naturalWidth) : reject(new Error('Photo has no size')));
+  img.onerror = () => reject(new Error('Could not load the photo'));
+  img.src = url;
+});
+
+// Stats gets this while the holds haven't loaded (or can't), so its heatmap
+// isn't worked out again on every render.
+const NO_OUTLINES = [];
 
 const HOLD_COLORS = {
   start: '#2E6B3E',
@@ -282,6 +297,15 @@ export default function App() {
   const [segmentUnavailable, setSegmentUnavailable] = useState(false);
   const segmenterRef = useRef(null);
   const embeddingRef = useRef(null);
+  // The real holds outlined on the board's current photo, and the point picked
+  // on the Stats heatmap (kept here so it survives a trip to a problem).
+  // null until this photo's holds have loaded, so nothing writes from a guess.
+  const [holdOutlines, setHoldOutlines] = useState(null);
+  const holdsPhotoRef = useRef(null);
+  const mappingRef = useRef(false);
+  const [statsPick, setStatsPick] = useState(null);
+  // Bumped each time Stats unmounts, so a mapping run can tell it was left.
+  const statsVisitRef = useRef(0);
   const withKey = (hold) => ({ ...hold, _key: nextKeyRef.current++ });
 
   // Editing must target the problem's own saved photo, not the board's
@@ -291,6 +315,22 @@ export default function App() {
   const editingProblem = editingId ? problems.find((p) => p.id === editingId) : null;
   const activePhotoUrl = fixing?.photoUrl || editingProblem?.photo_url || board?.photo_url;
   const volumes = upgradeVolumes(board?.volumes);
+
+  useEffect(() => {
+    if (!board?.id || !board.photo_url) return undefined;
+    let cancelled = false;
+    holdsPhotoRef.current = board.photo_url;
+    listHolds(board.id, board.photo_url)
+      .then((rows) => { if (!cancelled) setHoldOutlines(rows); })
+      .catch((err) => console.error('Could not load the hold outlines:', err));
+    // Leaving a photo drops its outlines and any hold picked on it.
+    return () => { cancelled = true; holdsPhotoRef.current = null; setHoldOutlines(null); setStatsPick(null); };
+  }, [board?.id, board?.photo_url]);
+
+  useEffect(() => {
+    if (view !== 'stats') return undefined;
+    return () => { statsVisitRef.current += 1; };
+  }, [view]);
 
   useEffect(() => {
     if (view !== 'new' || !activePhotoUrl) return;
@@ -451,6 +491,11 @@ export default function App() {
   const refreshList = async ({ quiet = false } = {}) => {
     try {
       const b = await getOrCreateBoard();
+      // Alongside, not in the way: the list never waits on the hold map, and a
+      // failed read keeps the outlines the screen already has.
+      listHolds(b.id, b.photo_url)
+        .then((rows) => { if (holdsPhotoRef.current === b.photo_url) setHoldOutlines(rows); })
+        .catch((err) => console.error('Could not reload the hold outlines:', err));
       const [p, bt, bv, ps, c] = await Promise.all([listProblems(b.id), listBoardTicks(b.id), listBoardVotes(b.id), listBoardProjectSessions(b.id), listClimbers()]);
       setBoard(b);
       setProblems(p);
@@ -642,6 +687,79 @@ export default function App() {
     setView(part === 'holds' ? 'new' : 'edit-details');
   };
 
+  // After a save: outline the holds just placed, for the hold map. Runs on its
+  // own once the save is done -- never awaited, never able to fail the save.
+  const rememberOutlines = (holds, photoUrl) => {
+    const emb = embeddingRef.current;
+    if (!emb || !board || photoUrl !== board.photo_url) return;
+    const { id: boardId } = board;
+    const known = problems;
+    setTimeout(async () => {
+      const rows = [];
+      try {
+        // The saved list, not the screen's copy, decides what's already covered.
+        const have = await listHolds(boardId, photoUrl);
+        if (holdsPhotoRef.current === photoUrl) setHoldOutlines(have);
+        const wanted = outlinesForSavedHolds(holds, {
+          problems: known, photoUrl, outlines: have, aspect: emb.height / emb.width, toOutline: maskToOutline,
+        });
+        for (const outline of wanted) rows.push(await addHold(boardId, photoUrl, outline));
+      } catch (err) {
+        console.error('Could not save the hold outlines:', err);
+      }
+      if (rows.length && holdsPhotoRef.current === photoUrl) setHoldOutlines((cur) => [...(cur ?? []), ...rows]);
+    }, 0);
+  };
+
+  // "Wrong shape?": swap one outline for a round one per hold its taps make.
+  // The circles go in first, then the outline comes out: a shape beats a
+  // circle, so nothing changes until the delete, and a failed add leaves the
+  // taps on the old outline rather than on nothing.
+  const splitHold = async (outlineId) => {
+    try {
+      const target = (holdOutlines ?? []).find((o) => o.id === outlineId);
+      if (!target) return;
+      const photoUrl = board.photo_url;
+      const photoProblems = await listPhotoProblems(board.id, photoUrl);
+      const aspect = await loadPhotoAspect(photoUrl);
+      const circles = splitOutline(target.outline, photoProblems, photoUrl, aspect);
+      for (const circle of circles) {
+        const row = await addHold(board.id, photoUrl, circle);
+        setHoldOutlines((cur) => [...(cur ?? []), row]);
+      }
+      await deleteHold(outlineId);
+      setHoldOutlines((cur) => (cur ?? []).filter((o) => o.id !== outlineId));
+    } catch (err) {
+      console.error('Could not split the hold:', err);
+      throw err;
+    }
+  };
+
+  // "Map the holds": outline every uncovered tap. Rows land in state when the
+  // run settles, so the button keeps showing its progress until then.
+  const mapPhotoHolds = async (onProgress) => {
+    if (mappingRef.current) return;
+    mappingRef.current = true;
+    const visit = statsVisitRef.current;
+    const photoUrl = board.photo_url;
+    let added = [];
+    try {
+      const [photoProblems, segment, saved] = await Promise.all([listPhotoProblems(board.id, photoUrl), loadSegmentModule(), listHolds(board.id, photoUrl)]);
+      if (holdsPhotoRef.current === photoUrl) setHoldOutlines(saved);
+      ({ added } = await mapHolds({
+        boardId: board.id, photoUrl, problems: photoProblems, outlines: saved, segment, addHold,
+        onProgress, isCancelled: () => statsVisitRef.current !== visit,
+      }));
+    } catch (err) {
+      console.error('Could not map the holds:', err);
+      added = err.added ?? [];
+      throw err;
+    } finally {
+      if (added.length && holdsPhotoRef.current === photoUrl) setHoldOutlines((cur) => [...(cur ?? []), ...added]);
+      mappingRef.current = false;
+    }
+  };
+
   const saveProblem = async () => {
     const validationError = validateDraft({ name, holds: draftHolds });
     if (validationError) { setError(validationError); return; }
@@ -693,6 +811,7 @@ export default function App() {
         // An old search would hide the problem just saved.
         setSearch('');
       }
+      rememberOutlines(draftHolds, fixing?.photoUrl || editingProblem?.photo_url || board.photo_url);
       // Otherwise the just-saved problem's holds keep overlaying the board
       // photo on the list view, since it's still the "selected"/"editing"
       // problem even though we've navigated away from it.
@@ -1874,6 +1993,12 @@ export default function App() {
             votes={boardVotes}
             photoUrl={board?.photo_url ?? null}
             onOpenProblem={(problemId) => openProblem(problemId, 'stats')}
+            outlines={holdOutlines ?? NO_OUTLINES}
+            holdsLoaded={holdOutlines !== null}
+            pickedPoint={statsPick}
+            onPickPoint={setStatsPick}
+            onSplitHold={splitHold}
+            onMapHolds={mapPhotoHolds}
           />
         )}
 
