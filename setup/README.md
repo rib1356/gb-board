@@ -14,8 +14,8 @@ nothing but the code. A push to `main` updates every board's site.
 3. Create the project and pick the region nearest the board. Save the database
    password in your password manager.
 4. **Authentication > Users > Add user**: email `tweaks@example.com`, a new
-   password, and tick **Auto Confirm User**. This is the Tweaks login for this
-   board. Don't reuse another board's password.
+   password, and tick **Auto Confirm User**. This is the login for the area behind a
+   long press on the title. Don't reuse another board's password.
 5. **SQL Editor**: paste in all of [`new-board.sql`](new-board.sql) and run it.
    It either all works or changes nothing. It makes the photo bucket too.
 6. Copy the project URL and the `anon` key (newer projects call it the
@@ -36,6 +36,7 @@ nothing but the code. A push to `main` updates every board's site.
    | `VITE_SUPABASE_ANON_KEY` | the new project's anon or publishable key |
    | `VITE_BOARD_TITLE` | the title at the top of the app, e.g. `THE CAVE` (about 9 letters fit on a phone) |
    | `VITE_BOARD_OWNER` | the owner's name, exactly as they'll add it as a climber |
+   | `VITE_INJURY_LOG` | `off` to leave out the injury log; leave this one out to keep it |
 
 5. Deploy. If you change a variable later, redeploy for it to take effect.
 
@@ -47,8 +48,9 @@ Open the new address on a phone:
    board's problems, the keys are wrong: stop and fix them.
 2. Upload a board photo and add the owner as a climber.
 3. Set a test problem, log a send, then delete the problem.
-4. Long-press the title and sign in to Tweaks with the password from step 1.4.
-   Later board photos and the volumes are in there.
+4. Long-press the title and sign in with the password from step 1.4. Later board
+   photos, the volumes and moving problems are in there. It's called **Tweaks**
+   with the injury log, and **Board setup** without it.
 
 ## Looking after it
 
@@ -57,7 +59,7 @@ Open the new address on a phone:
   `new-board.sql` too.
 - **Pausing:** Supabase pauses a free project after a week without use. Restore
   it from the Supabase dashboard.
-- **Backups:** the free plan has none. Each board needs its own private backup
-  repo. Don't copy an existing one, because it holds that board's data.
-- **No logins:** anyone with the link can add, edit or delete problems. Only the
-  injury log in Tweaks is locked.
+- **Backups:** the free plan has none. Back each board up to a private repo,
+  in a folder of its own.
+- **No logins:** anyone with the link can add, edit or delete problems. The login
+  only hides the board setup tools and locks the injury log.

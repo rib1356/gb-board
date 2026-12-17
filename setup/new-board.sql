@@ -146,7 +146,8 @@ on storage.objects for select using (bucket_id = 'board-photos');
 create policy "Allow public insert on board-photos"
 on storage.objects for insert with check (bucket_id = 'board-photos');
 
--- Tweaks: the private injury log, for the Tweaks user only --------------------
+-- The private injury log, for the Tweaks user only ----------------------------
+-- Made even where VITE_INJURY_LOG is off, so every board's database is the same.
 
 create table public.injuries (
   id uuid primary key default gen_random_uuid(),

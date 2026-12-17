@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { isMovedBy, moveHold, onCurrentSide, nextToCheck } from '../lib/movePhoto';
 import { isPinned } from '../lib/volumes';
+import { SETUP_NAME } from '../lib/boardConfig';
 import { gradeLabel } from '../lib/problemList';
 import { ChalkRing, FaceShape, PinnedFace } from '../HoldOverlays';
 import { primaryButton, linkButton } from '../ui';
@@ -93,7 +94,7 @@ export default function CheckScreen({
             {again ? 'All checked again.' : <>All moved. The old photo isn&apos;t used any more.</>}
           </p>
           <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
-            <button onClick={() => onIndexChange(-1)} style={primaryButton(true)}>Back to Tweaks</button>
+            <button onClick={() => onIndexChange(-1)} style={primaryButton(true)}>Back to {SETUP_NAME}</button>
             {checkAgainButton}
           </div>
         </div>

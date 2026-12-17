@@ -1,6 +1,6 @@
 import { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { Camera, Plus, ChevronLeft, Check, Trash2, CircleDot, Loader2, Star, Pencil, CheckCircle2, Flame, RefreshCw, StarHalf, CalendarDays, Trophy, Zap, Search, X } from 'lucide-react';
-import { BOARD_OWNER, BOARD_TITLE } from './lib/boardConfig';
+import { BOARD_OWNER, BOARD_TITLE, SETUP_NAME } from './lib/boardConfig';
 import { getOrCreateBoard, listProblems, uploadBoardPhoto, uploadProblemMask, createProblem, deleteProblem, updateProblem, setProblemGrade, restoreProblem, listTicks, listBoardTicks, listBoardVotes, listBoardProjectSessions, addProjectSession, removeProjectSession, saveVote, createTick, deleteTick, listClimbers, createClimber, listWarmupSessions, saveWarmup, saveVolumes, createWarmupSession, deleteWarmupSession, uploadMaskFile, moveProblem, saveAlignments, listHolds, addHold, deleteHold, listPhotoProblems } from './lib/board';
 import { outlinesForSavedHolds, splitOutline } from './lib/holdMap';
 import { maskToOutline } from './lib/outline';
@@ -1272,7 +1272,7 @@ export default function App() {
     : v === 'detail' ? backTo
     : 'list');
   const backTarget = backTargetOf(view, fixing);
-  const backLabel = backTarget === 'tweaks' ? 'Tweaks'
+  const backLabel = backTarget === 'tweaks' ? SETUP_NAME
     : backTarget === 'move-check' ? 'Move problems'
     : backTarget === 'injury' ? injuryTitle(currentInjury)
     : backTarget === 'logbook' ? 'Logbook'
