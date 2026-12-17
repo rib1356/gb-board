@@ -1,5 +1,6 @@
 import { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { Camera, Plus, ChevronLeft, Check, Trash2, CircleDot, Loader2, Star, Pencil, CheckCircle2, Flame, RefreshCw, StarHalf, CalendarDays, Trophy, Zap, Search, X } from 'lucide-react';
+import { BOARD_OWNER, BOARD_TITLE } from './lib/boardConfig';
 import { getOrCreateBoard, listProblems, uploadBoardPhoto, uploadProblemMask, createProblem, deleteProblem, updateProblem, setProblemGrade, restoreProblem, listTicks, listBoardTicks, listBoardVotes, listBoardProjectSessions, addProjectSession, removeProjectSession, saveVote, createTick, deleteTick, listClimbers, createClimber, listWarmupSessions, saveWarmup, saveVolumes, createWarmupSession, deleteWarmupSession, uploadMaskFile, moveProblem, saveAlignments, listHolds, addHold, deleteHold, listPhotoProblems } from './lib/board';
 import { outlinesForSavedHolds, splitOutline } from './lib/holdMap';
 import { maskToOutline } from './lib/outline';
@@ -123,9 +124,6 @@ function StarRating({ rating }) {
     </div>
   );
 }
-
-// Whose sends mark the board days on an injury's pain chart.
-const BOARD_OWNER = 'Rob';
 
 // The logbook and board stats buttons beside the climber pill.
 const iconButton = {
@@ -484,7 +482,7 @@ export default function App() {
   // Problems with the grade they show: an ungraded one takes its votes'
   // provisional grade. Raw `problems` stays the source for edits and saves.
   const shownProblems = useMemo(() => withShownGrades(problems, counted), [problems, counted]);
-  const robsBoardDays = useMemo(() => boardDays(boardTicks, BOARD_OWNER, projectSessions), [boardTicks, projectSessions]);
+  const ownerBoardDays = useMemo(() => boardDays(boardTicks, BOARD_OWNER, projectSessions), [boardTicks, projectSessions]);
 
   // Added to the home screen, the app sits suspended in memory between visits,
   // so the list never sees problems someone else has set unless it re-reads.
@@ -1359,7 +1357,7 @@ export default function App() {
           key={checkinSheet.injuryId + (checkinSheet.editing?.id ?? 'new')}
           injury={sheetInjury}
           checkins={checkinsFor(tweaks.checkins, checkinSheet.injuryId)}
-          boardDays={robsBoardDays}
+          boardDays={ownerBoardDays}
           today={localDate()}
           editing={checkinSheet.editing}
           onSave={tweaks.saveCheckin}
@@ -1388,7 +1386,7 @@ export default function App() {
       <div style={{ padding: '20px 20px 14px', borderBottom: '1px solid #2A2B2E', position: 'sticky', top: 0, background: '#17181Aee', backdropFilter: 'blur(6px)', zIndex: 10 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           {view === 'list' ? (
-            <h1 {...titlePress} style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 32, letterSpacing: 1.5, margin: 0, color: '#EDEAE3', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none' }}>THE BOARD</h1>
+            <h1 {...titlePress} style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 32, letterSpacing: 1.5, margin: 0, color: '#EDEAE3', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none' }}>{BOARD_TITLE}</h1>
           ) : view === 'warmup-run' ? (
             <h1 style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 32, letterSpacing: 1.5, margin: 0, color: '#EDEAE3' }}>WARM-UP</h1>
           ) : (
@@ -2070,7 +2068,7 @@ export default function App() {
             injury={currentInjury}
             injuries={tweaks.injuries}
             checkins={tweaks.checkins}
-            boardDays={robsBoardDays}
+            boardDays={ownerBoardDays}
             today={localDate()}
             onCheckIn={() => openCheckin(currentInjury.id)}
             onEditCheckin={(c) => openCheckin(currentInjury.id, c)}
