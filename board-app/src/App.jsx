@@ -1,5 +1,5 @@
 import { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import { Camera, Plus, ChevronLeft, Check, Trash2, CircleDot, Loader2, Star, Pencil, CheckCircle2, Flame, RefreshCw, StarHalf, CalendarDays, Trophy, Zap, Search, X } from 'lucide-react';
+import { Camera, Plus, ChevronLeft, Check, Trash2, CircleDot, Loader2, Star, Pencil, CheckCircle2, Menu, RefreshCw, StarHalf, Trophy, Zap, Search, X } from 'lucide-react';
 import { BOARD_OWNER, BOARD_TITLE, SETUP_NAME } from './lib/boardConfig';
 import { getOrCreateBoard, listProblems, uploadBoardPhoto, uploadProblemMask, createProblem, deleteProblem, updateProblem, setProblemGrade, restoreProblem, listTicks, listBoardTicks, listBoardVotes, listBoardProjectSessions, addProjectSession, removeProjectSession, saveVote, createTick, deleteTick, listClimbers, createClimber, listWarmupSessions, saveWarmup, saveVolumes, createWarmupSession, deleteWarmupSession, uploadMaskFile, moveProblem, saveAlignments, listHolds, addHold, deleteHold, listPhotoProblems } from './lib/board';
 import { outlinesForSavedHolds, splitOutline } from './lib/holdMap';
@@ -45,6 +45,8 @@ import InjuryPage from './tweaks/InjuryPage';
 import InjuryForm from './tweaks/InjuryForm';
 import CheckinSheet from './tweaks/CheckinSheet';
 import { useTweaks } from './tweaks/useTweaks';
+import MainMenu from './menu/MainMenu';
+import ClimberSheet from './menu/ClimberSheet';
 import { useLongPress } from './tweaks/useLongPress';
 import { todayISO } from './lib/warmup';
 import { localDate } from './lib/dates';
@@ -125,12 +127,6 @@ function StarRating({ rating }) {
   );
 }
 
-// The logbook and board stats buttons beside the climber pill.
-const iconButton = {
-  display: 'flex', alignItems: 'center', background: 'none', border: '1px solid #3a3b3e',
-  color: '#c7c8cb', borderRadius: 20, padding: '5px 8px', cursor: 'pointer',
-};
-
 function formatSendDate(dateStr) {
   return new Date(`${dateStr}T00:00:00`).toLocaleDateString('en-GB', {
     day: 'numeric', month: 'short', year: 'numeric',
@@ -151,34 +147,6 @@ function Field({ label, children }) {
     <div style={{ marginBottom: 12 }}>
       <label style={{ fontSize: 12, color: '#8b8d91', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.4 }}>{label}</label>
       {children}
-    </div>
-  );
-}
-
-// Opens under the whole toolbar rather than under the pill, so the row keeps
-// its shape and stays centred while it's open.
-function ClimberPanel({ climbers, newName, onNewNameChange, onAdd, onSelect, adding }) {
-  return (
-    <div style={{ marginBottom: 12, background: '#232427', border: '1px solid #2A2B2E', borderRadius: 10, padding: 10 }}>
-      {climbers.map((c) => (
-        <button key={c.id} onClick={() => onSelect(c.id)} style={{
-          display: 'block', width: '100%', textAlign: 'left', background: 'none', border: 'none',
-          color: '#EDEAE3', padding: '6px 4px', fontSize: 13.5, cursor: 'pointer',
-        }}>{c.name}</button>
-      ))}
-      <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
-        <input
-          aria-label="New climber name"
-          value={newName}
-          onChange={(e) => onNewNameChange(e.target.value)}
-          placeholder="Add a climber"
-          style={{ ...inputStyle, marginTop: 0, flex: 1 }}
-        />
-        <button onClick={onAdd} disabled={adding || !newName.trim()} style={{
-          background: '#5C8A66', border: 'none', color: '#17181A', borderRadius: 8,
-          padding: '0 14px', fontWeight: 700, fontSize: 13, cursor: 'pointer',
-        }}>Add</button>
-      </div>
     </div>
   );
 }
@@ -276,11 +244,17 @@ export default function App() {
 
   const [climbers, setClimbers] = useState([]);
   const [currentClimberId, setCurrentClimberId] = useState(null);
-  const [showClimberPanel, setShowClimberPanel] = useState(false);
+  const [pickingClimber, setPickingClimber] = useState(false);
+  const [climberError, setClimberError] = useState('');
+  // Where the open burger menu hangs from (its button's bottom edge), or null.
+  const [menuTop, setMenuTop] = useState(null);
   const [newClimberName, setNewClimberName] = useState('');
   const [addingClimber, setAddingClimber] = useState(false);
 
   const imgWrapRef = useRef(null);
+  // Each photo's shape once it has loaded, by url, so its space is kept while
+  // it's drawn again and the page doesn't grow under you on the way back.
+  const [photoShapes, setPhotoShapes] = useState({});
   // The whole page, which the iOS edge swipe slides with your finger.
   const pageRef = useRef(null);
   // Where the list, logbook or stats were scrolled to when you headed off
@@ -517,7 +491,7 @@ export default function App() {
     return () => document.removeEventListener('visibilitychange', onVisibilityChange);
   }, [view]);
 
-  const { pull, refreshing } = usePullToRefresh(view === 'list' && !loading, refreshList);
+  const { pull, refreshing } = usePullToRefresh(view === 'list' && !loading && menuTop === null && !pickingClimber, refreshList);
 
   const handlePhotoUpload = async (e) => {
     const file = e.target.files?.[0];
@@ -541,23 +515,28 @@ export default function App() {
   const handleSelectClimber = (id) => {
     setCurrentClimberId(id);
     setStoredClimberId(id);
-    setShowClimberPanel(false);
+    setPickingClimber(false);
+  };
+
+  const pickClimber = () => {
+    setClimberError('');
+    setPickingClimber(true);
   };
 
   const handleAddClimber = async () => {
     if (!newClimberName.trim()) return;
     setAddingClimber(true);
-    setError('');
+    setClimberError('');
     try {
       const created = await createClimber(newClimberName);
       setClimbers((prev) => [...prev, created].sort((a, b) => a.name.localeCompare(b.name)));
       setCurrentClimberId(created.id);
       setStoredClimberId(created.id);
       setNewClimberName('');
-      setShowClimberPanel(false);
+      setPickingClimber(false);
     } catch (err) {
       console.error(err);
-      setError('Could not add that climber — check your connection and try again.');
+      setClimberError('Could not add that climber — check your connection and try again.');
     }
     setAddingClimber(false);
   };
@@ -1296,12 +1275,15 @@ export default function App() {
   };
   // The running warm-up has no Back link -- it ends with its own Discard or Finish.
   const canGoBack = view !== 'list' && view !== 'warmup-run';
-  const sheetOpen = !!sheetInjury || unlocking || sessionGone;
+  const menuOpen = menuTop !== null;
+  const sheetOpen = !!sheetInjury || unlocking || sessionGone || pickingClimber || menuOpen;
   // Android back closes an open sheet first, rather than leaving the screen
   // underneath with the sheet still up.
   const handleSystemBack = () => {
     if (sheetInjury) setCheckinSheet(null);
     else if (unlocking || sessionGone) closeUnlock();
+    else if (pickingClimber) setPickingClimber(false);
+    else if (menuOpen) setMenuTop(null);
     else if (canGoBack) goBack();
   };
   // How many backs it takes to reach the list from here -- an open sheet is one
@@ -1383,6 +1365,32 @@ export default function App() {
         />
       )}
 
+      {menuOpen && (
+        <MainMenu
+          top={menuTop}
+          climberName={currentClimber?.name}
+          onClimber={pickClimber}
+          onWarmup={() => { setWarmupFocusId(null); leaveFor('warmup'); }}
+          onLogbook={() => leaveFor('logbook')}
+          onStats={() => leaveFor('stats')}
+          onClose={() => setMenuTop(null)}
+        />
+      )}
+
+      {pickingClimber && (
+        <ClimberSheet
+          climbers={climbers}
+          currentId={currentClimberId}
+          newName={newClimberName}
+          onNewNameChange={setNewClimberName}
+          onAdd={handleAddClimber}
+          onSelect={handleSelectClimber}
+          adding={addingClimber}
+          error={climberError}
+          onClose={() => setPickingClimber(false)}
+        />
+      )}
+
       <div style={{ padding: '20px 20px 14px', borderBottom: '1px solid #2A2B2E', position: 'sticky', top: 0, background: '#17181Aee', backdropFilter: 'blur(6px)', zIndex: 10 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           {view === 'list' ? (
@@ -1396,17 +1404,23 @@ export default function App() {
           )}
           {view === 'list' && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <button onClick={() => { setWarmupFocusId(null); leaveFor('warmup'); }} aria-label="Warm-up" title="Warm-up" style={{
-              display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'transparent', color: '#EDEAE3',
-              border: '1px solid #3a3b3e', borderRadius: 8, width: 38, height: 38, padding: 0, cursor: 'pointer',
-            }}>
-              <Flame size={18} />
-            </button>
             <button onClick={startNewProblem} disabled={!board?.photo_url} style={{
               display: 'flex', alignItems: 'center', gap: 6, background: board?.photo_url ? '#D9552B' : '#3a3b3e', color: '#17181A',
               border: 'none', borderRadius: 8, padding: '9px 14px', fontWeight: 700, fontSize: 14, cursor: board?.photo_url ? 'pointer' : 'not-allowed',
             }}>
               <Plus size={16} /> New problem
+            </button>
+            <button
+              onClick={(e) => setMenuTop(e.currentTarget.getBoundingClientRect().bottom)}
+              aria-label="Menu"
+              aria-haspopup="dialog"
+              aria-expanded={menuOpen}
+              style={{
+                display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'transparent', color: '#EDEAE3',
+                border: '1px solid #3a3b3e', borderRadius: 8, width: 38, height: 38, padding: 0, cursor: 'pointer', flexShrink: 0,
+              }}
+            >
+              <Menu size={20} />
             </button>
             </div>
           )}
@@ -1435,7 +1449,16 @@ export default function App() {
           }}
         >
           {displayPhotoUrl ? (
-            <img src={displayPhotoUrl} alt="Climbing board" style={{ width: '100%', display: 'block' }} draggable={false} />
+            <img
+              src={displayPhotoUrl}
+              alt="Climbing board"
+              onLoad={(e) => {
+                const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
+                if (w && h) setPhotoShapes((prev) => (prev[displayPhotoUrl] ? prev : { ...prev, [displayPhotoUrl]: `${w} / ${h}` }));
+              }}
+              style={{ width: '100%', display: 'block', aspectRatio: photoShapes[displayPhotoUrl] }}
+              draggable={false}
+            />
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: 220, gap: 10, color: '#6d6f73' }}>
               <Camera size={30} />
@@ -1579,60 +1602,19 @@ export default function App() {
 
         {view === 'list' && (
           <div style={{ marginTop: 22 }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                {problems.length > 0 && (
-                  <>
-                    <select aria-label="Sort problems" value={sort} onChange={(e) => setSort(e.target.value)} style={{ ...inputStyle, marginTop: 0, marginBottom: 0, width: 'auto' }}>
-                      {SORTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-                    </select>
-                    <button type="button" aria-pressed={unsentOnly} onClick={() => setUnsentOnly((prev) => !prev)} style={{
-                      background: unsentOnly ? '#D9552B' : 'transparent',
-                      border: `1px solid ${unsentOnly ? '#D9552B' : '#3a3b3e'}`,
-                      color: unsentOnly ? '#fff' : '#b8babd',
-                      borderRadius: 999, padding: '7px 12px', fontSize: 13, fontWeight: 600, cursor: 'pointer',
-                    }}>Unsent</button>
-                  </>
-                )}
+            {problems.length > 0 && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+                <select aria-label="Sort problems" value={sort} onChange={(e) => setSort(e.target.value)} style={{ ...inputStyle, marginTop: 0, marginBottom: 0, width: 'auto' }}>
+                  {SORTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+                </select>
+                <button type="button" aria-pressed={unsentOnly} onClick={() => setUnsentOnly((prev) => !prev)} style={{
+                  background: unsentOnly ? '#D9552B' : 'transparent',
+                  border: `1px solid ${unsentOnly ? '#D9552B' : '#3a3b3e'}`,
+                  color: unsentOnly ? '#fff' : '#b8babd',
+                  borderRadius: 999, padding: '7px 12px', fontSize: 13, fontWeight: 600, cursor: 'pointer',
+                }}>Unsent</button>
               </div>
-              {/* Beside the climber, not in the header -- a third header button
-                  wraps the title on phones narrower than ~390px. Slim buttons
-                  and a name-only pill keep the row on one line at 360px. The group
-                  takes the rest of the row and the pill gives way with … before
-                  the row would wrap; only below ~330px does it drop a line.
-                  "Who's climbing?" never gives way, so with nobody picked the
-                  group is just its own width: when it doesn't fit it drops under
-                  the filters and starts on the left, rather than stretching
-                  across and sitting off to the right. */}
-              <div style={{
-                display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 6,
-                ...(currentClimber
-                  ? { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 120 }
-                  : { flexGrow: 0, flexShrink: 0, flexBasis: 'auto' }),
-              }}>
-              <button onClick={() => leaveFor('logbook')} aria-label="Logbook" title="Logbook" style={iconButton}>
-                <CalendarDays size={14} />
-              </button>
-              <button onClick={() => leaveFor('stats')} aria-label="Board stats" title="Board stats" style={iconButton}>
-                <Trophy size={14} />
-              </button>
-              {/* Just the name, cut off with … if it's long, so the pill and
-                  both buttons fit on one line on a 360px phone. */}
-              <button
-                onClick={() => setShowClimberPanel((prev) => !prev)}
-                aria-label={currentClimber ? `Climbing as ${currentClimber.name}` : undefined}
-                style={{
-                  display: 'block', whiteSpace: 'nowrap', background: 'none', border: '1px solid #3a3b3e',
-                  color: '#c7c8cb', borderRadius: 20, padding: '5px 10px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer',
-                  // Only a name gives way; "Who's climbing?" is what you tap to
-                  // pick yourself, so it stays whole and the row wraps instead.
-                  ...(currentClimber && { minWidth: 0, maxWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis' }),
-                }}
-              >
-                {currentClimber ? currentClimber.name : "Who's climbing?"}
-              </button>
-              </div>
-            </div>
+            )}
             {/* Filters the list only, like sort and Unsent -- Your projects
                 below is a shortcut and stays whole. */}
             {problems.length > 0 && (
@@ -1668,16 +1650,6 @@ export default function App() {
                   </button>
                 )}
               </div>
-            )}
-            {showClimberPanel && (
-              <ClimberPanel
-                climbers={climbers}
-                newName={newClimberName}
-                onNewNameChange={setNewClimberName}
-                onAdd={handleAddClimber}
-                onSelect={handleSelectClimber}
-                adding={addingClimber}
-              />
             )}
             {/* Ignores the sort and Unsent: a shortcut, not a filter. */}
             {currentClimber && (
@@ -1814,7 +1786,7 @@ export default function App() {
               {!currentClimber ? (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                   <span style={{ fontSize: 13, color: '#8b8d91' }}>Select who you are to log a send</span>
-                  <button onClick={() => { scrollSpotsRef.current.list = 0; setView('list'); setShowClimberPanel(true); }} style={{
+                  <button onClick={pickClimber} style={{
                     display: 'flex', alignItems: 'center', gap: 6, background: 'none', border: '1px solid #3a3b3e',
                     color: '#8b8d91', borderRadius: 8, padding: '8px 12px', fontSize: 13, cursor: 'pointer',
                   }}>Pick a climber</button>
@@ -1978,7 +1950,7 @@ export default function App() {
             openDays={openLogbookDays}
             onToggleDay={toggleLogbookDay}
             onOpenProblem={(problemId) => openProblem(problemId, 'logbook')}
-            onPickClimber={() => { scrollSpotsRef.current.list = 0; setView('list'); setShowClimberPanel(true); }}
+            onPickClimber={pickClimber}
           />
         )}
 
