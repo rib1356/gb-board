@@ -5,12 +5,12 @@ import { sectionHeading } from '../ui';
 // the panel. Each is drawn in a W-wide viewBox and stretched to the panel.
 const W = 326;
 const LX = 24; // room for the y-axis labels
-const ACCENT = '#D9552B';
+const ACCENT = 'var(--accent)';
 const REPEAT = '#76787d';
-const GRID = '#34353a';
-const BAND = '#2d2e32';
+const GRID = 'var(--grid)';
+const BAND = 'var(--raised)';
 const MUTED = '#8b8d91';
-const SURFACE = '#232427';
+const SURFACE = 'var(--card)';
 const MONO = "'JetBrains Mono', monospace";
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 // Past this many weeks a dot on every week turns the line into a string of beads.
@@ -124,7 +124,7 @@ export default function WeekCharts({ weeks, total, selected, onSelect }) {
       }}
       onPointerCancel={() => { gesture.current = null; }}
       style={{
-        background: SURFACE, border: '1px solid #2A2B2E', borderRadius: 10, padding: 11, marginBottom: 10,
+        background: SURFACE, border: '1px solid var(--line-soft)', borderRadius: 10, padding: 11, marginBottom: 10,
         touchAction: 'pan-y', userSelect: 'none', WebkitUserSelect: 'none', cursor: 'pointer',
       }}
     >

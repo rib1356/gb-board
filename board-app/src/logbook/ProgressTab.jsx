@@ -6,7 +6,7 @@ import { gradeLabel } from '../lib/problemList';
 
 const mono = "'JetBrains Mono', monospace";
 const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const panel = { background: '#232427', border: '1px solid #2A2B2E', borderRadius: 10, padding: 11, marginBottom: 10 };
+const panel = { background: 'var(--card)', border: '1px solid var(--line-soft)', borderRadius: 10, padding: 11, marginBottom: 10 };
 const eyebrow = { ...sectionHeading, fontSize: 10.5, margin: '0 0 6px' };
 
 // The picked week in one line: "Week of 12 Oct · 2 sessions · top V5 · 34 problems".
@@ -23,7 +23,7 @@ function readout(week) {
 
 function Tile({ value, label }) {
   return (
-    <div style={{ flex: 1, minWidth: 0, background: '#232427', border: '1px solid #2A2B2E', borderRadius: 10, padding: '9px 10px' }}>
+    <div style={{ flex: 1, minWidth: 0, background: 'var(--card)', border: '1px solid var(--line-soft)', borderRadius: 10, padding: '9px 10px' }}>
       <div style={{ fontSize: 20, fontWeight: 700 }}>{value}</div>
       <div style={{ fontSize: 10.5, color: '#8b8d91', lineHeight: 1.3 }}>{label}</div>
     </div>
@@ -58,7 +58,7 @@ export default function ProgressTab({ problems, ticks, climber, today, onOpenPro
       </div>
 
       <p aria-live="polite" style={{
-        margin: '0 0 10px', background: '#17181A', border: '1px solid #3a3b3e', borderRadius: 8,
+        margin: '0 0 10px', background: 'var(--bg)', border: '1px solid var(--line)', borderRadius: 8,
         padding: '7px 10px', fontSize: 12, color: '#c7c8cb',
       }}>
         <b style={{ color: '#EDEAE3' }}>{heading}</b>{details.map((part) => ` · ${part}`).join('')}
@@ -73,8 +73,8 @@ export default function ProgressTab({ problems, ticks, climber, today, onOpenPro
             <div key={g.grade} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '3px 0' }}>
               <span style={{ width: 24, fontFamily: mono, fontSize: 11, fontWeight: 700, color: '#c7c8cb' }}>V{g.grade}</span>
               <span style={{ flex: 1 }}>
-                <span style={{ display: 'block', width: `${(g.total / widest) * 100}%`, height: 10, borderRadius: 3, background: '#34353a', overflow: 'hidden' }}>
-                  <span style={{ display: 'block', width: `${(g.ticked / g.total) * 100}%`, height: '100%', background: '#D9552B' }} />
+                <span style={{ display: 'block', width: `${(g.total / widest) * 100}%`, height: 10, borderRadius: 3, background: 'var(--grid)', overflow: 'hidden' }}>
+                  <span style={{ display: 'block', width: `${(g.ticked / g.total) * 100}%`, height: '100%', background: 'var(--accent)' }} />
                 </span>
               </span>
               <span style={{ width: 40, textAlign: 'right', fontFamily: mono, fontSize: 11, color: '#8b8d91' }}>{g.ticked}/{g.total}</span>
@@ -89,10 +89,10 @@ export default function ProgressTab({ problems, ticks, climber, today, onOpenPro
           {favourites.map((p, i) => (
             <button key={p.id} onClick={() => onOpenProblem(p.id)} style={{
               width: '100%', display: 'flex', alignItems: 'center', gap: 8, background: 'none', border: 'none',
-              borderTop: i ? '1px solid #2A2B2E' : 'none', color: '#EDEAE3', padding: '8px 2px', fontSize: 13,
+              borderTop: i ? '1px solid var(--line-soft)' : 'none', color: '#EDEAE3', padding: '8px 2px', fontSize: 13,
               cursor: 'pointer', textAlign: 'left', fontFamily: "'Inter'",
             }}>
-              <span style={{ minWidth: 24, flexShrink: 0, fontFamily: mono, fontSize: 12, fontWeight: 700, color: p.gradeProvisional ? '#8b8d91' : '#D9552B' }}>{gradeLabel(p) || '–'}</span>
+              <span style={{ minWidth: 24, flexShrink: 0, fontFamily: mono, fontSize: 12, fontWeight: 700, color: p.gradeProvisional ? '#8b8d91' : 'var(--accent)' }}>{gradeLabel(p) || '–'}</span>
               <span style={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.name}</span>
               <span style={{ fontSize: 12, color: '#8b8d91' }}>×{p.sessions}</span>
             </button>

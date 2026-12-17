@@ -83,7 +83,7 @@ export default function LineUpScreen({ oldPhotoUrl, newPhotoUrl, volumes, initia
     <div>
       <h1 style={heading}>LINE UP · CHECK</h1>
       <p style={help}>Fade between the photos. Holds that haven&apos;t moved should sit still, and the volume sides should land on their volumes.</p>
-      <div style={{ position: 'relative', borderRadius: 14, overflow: 'hidden', border: '1px solid #2A2B2E' }}>
+      <div style={{ position: 'relative', borderRadius: 14, overflow: 'hidden', border: '1px solid var(--line-soft)' }}>
         <img src={newPhotoUrl} alt="New board photo" onLoad={measure} style={{ width: '100%', display: 'block' }} />
         {size.width > 0 && (
           <img

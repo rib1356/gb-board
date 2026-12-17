@@ -2,7 +2,6 @@ import { useState } from 'react';
 import Sheet from './Sheet';
 import { inputStyle, primaryButton } from '../ui';
 import { TWEAKS_EMAIL } from '../lib/tweaks';
-import { SETUP_NAME } from '../lib/boardConfig';
 
 // Only there so iOS Keychain sees which account the password is for and offers
 // to save it, so it's kept off screen, out of the tab order and from screen readers.
@@ -34,9 +33,9 @@ export default function UnlockSheet({ onUnlock, onClose }) {
   const canSubmit = password !== '' && !busy;
 
   return (
-    <Sheet label={SETUP_NAME} onClose={onClose}>
+    <Sheet label="Board password" onClose={onClose}>
       <form onSubmit={submit}>
-        <h2 style={{ fontFamily: "'Bebas Neue'", fontSize: 24, letterSpacing: 1, margin: '0 0 8px', color: '#EDEAE3' }}>{SETUP_NAME}</h2>
+        <h2 style={{ fontFamily: "'Bebas Neue'", fontSize: 24, letterSpacing: 1, margin: '0 0 8px', color: '#EDEAE3' }}>Board password</h2>
         <input type="email" name="username" autoComplete="username" value={TWEAKS_EMAIL} readOnly tabIndex={-1} aria-hidden="true" style={keychainOnly} />
         <input
           type="password"

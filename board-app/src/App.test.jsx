@@ -120,6 +120,25 @@ async function holdTitle(ghostClickOn = () => document.body) {
   fireEvent.click(ghostClickOn());
 }
 
+// Opens the burger menu and picks something from it.
+async function fromMenu(user, name) {
+  await user.click(await screen.findByRole('button', { name: 'Menu' }));
+  await user.click(within(screen.getByRole('dialog', { name: 'Menu' })).getByRole('button', { name }));
+}
+
+// Opens Settings, where the board setup tools are once signed in.
+async function openSettings(user = userEvent.setup()) {
+  await fromMenu(user, 'Settings');
+  return screen.findByText('SETTINGS');
+}
+
+// Checks who the menu says is climbing, and leaves it closed.
+async function climbingAs(name) {
+  fireEvent.click(await screen.findByRole('button', { name: 'Menu' }));
+  expect(await screen.findByRole('button', { name: `Climbing as ${name}` })).toBeInTheDocument();
+  fireEvent.keyDown(document, { key: 'Escape' });
+}
+
 describe('App (read paths)', () => {
   it('loads the board and shows the empty state when there are no problems', async () => {
     render(<App />);
@@ -337,7 +356,7 @@ describe('App (create flow)', () => {
     const user = userEvent.setup();
     render(<App />);
 
-    await screen.findByRole('button', { name: 'Climbing as Rob' });
+    await climbingAs('Rob');
     await user.click(screen.getByText('New problem'));
 
     expect(screen.getByPlaceholderText('Your name')).toHaveValue('Rob');
@@ -788,7 +807,7 @@ describe('App (unsent by the current climber)', () => {
     render(<App />);
     const user = userEvent.setup();
 
-    await screen.findByRole('button', { name: 'Climbing as Rob' });
+    await climbingAs('Rob');
     await user.click(screen.getByRole('button', { name: /unsent/i }));
 
     expect(listBoardTicks).toHaveBeenCalledWith('b1');
@@ -806,7 +825,7 @@ describe('App (unsent by the current climber)', () => {
     render(<App />);
     const user = userEvent.setup();
 
-    await screen.findByRole('button', { name: 'Climbing as Rob' });
+    await climbingAs('Rob');
     await user.click(screen.getByRole('button', { name: /unsent/i }));
     await user.click(screen.getByText('Crimpy Corner'));
     await user.click(await screen.findByText('Log a send'));
@@ -844,7 +863,7 @@ describe('App (unsent by the current climber)', () => {
     render(<App />);
     const user = userEvent.setup();
 
-    await screen.findByRole('button', { name: 'Climbing as Rob' });
+    await climbingAs('Rob');
     await user.click(screen.getByRole('button', { name: /unsent/i }));
     expect(screen.getByText('Gaston Traverse')).toBeInTheDocument();
 
@@ -1040,7 +1059,7 @@ describe('App (tick log flow)', () => {
     const user = userEvent.setup();
     render(<App />);
 
-    await screen.findByRole('button', { name: 'Climbing as Rob' });
+    await climbingAs('Rob');
     await user.click(await screen.findByText('Gaston Traverse'));
     await user.click(await screen.findByText('Log a send'));
     fireEvent.change(screen.getByLabelText('Send date'), { target: { value: '2026-08-22' } });
@@ -1081,7 +1100,7 @@ describe('App (tick log flow)', () => {
     const user = userEvent.setup();
     render(<App />);
 
-    await user.click(await screen.findByText("Who's climbing?"));
+    await fromMenu(user, "Who's climbing?");
     await user.click(await screen.findByText('Rob'));
     await user.click(await screen.findByText('Gaston Traverse'));
     await user.click(await screen.findByText('Log a send'));
@@ -1092,7 +1111,7 @@ describe('App (tick log flow)', () => {
     );
 
     await user.click(screen.getByText('Board'));
-    await user.click(screen.getByRole('button', { name: 'Climbing as Rob' }));
+    await fromMenu(user, 'Climbing as Rob');
     await user.click(await screen.findByText('Alex'));
     await user.click(await screen.findByText('Gaston Traverse'));
     await user.click(await screen.findByText('Log a send'));
@@ -1228,7 +1247,7 @@ describe('App (votes)', () => {
     listBoardVotes.mockResolvedValue(votes);
     render(<App />);
     const user = userEvent.setup();
-    await screen.findByRole('button', { name: 'Climbing as Rob' });
+    await climbingAs('Rob');
     await user.click(await screen.findByText('Gaston Traverse'));
     await screen.findByText('Log a send');
     return user;
@@ -1339,7 +1358,7 @@ describe('App (votes)', () => {
     listBoardTicks.mockResolvedValue([ROB_SEND, SHAWN_SEND]);
     listBoardVotes.mockResolvedValueOnce([]).mockResolvedValue([SHAWN_VOTE]);
     render(<App />);
-    await screen.findByRole('button', { name: 'Climbing as Rob' });
+    await climbingAs('Rob');
     expect(screen.queryByLabelText(/^Rating:/)).not.toBeInTheDocument();
 
     Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
@@ -1366,7 +1385,7 @@ describe('App (votes on a first send)', () => {
     }));
     render(<App />);
     const user = userEvent.setup();
-    await screen.findByRole('button', { name: 'Climbing as Rob' });
+    await climbingAs('Rob');
     await user.click(await screen.findByText('Gaston Traverse'));
     await user.click(await screen.findByText('Log a send'));
     fireEvent.change(screen.getByLabelText('Send date'), { target: { value: '2026-10-22' } });
@@ -1466,7 +1485,8 @@ describe('App (votes on a first send)', () => {
 describe('App (climber picker)', () => {
   it('shows a prompt to pick a climber when none is selected', async () => {
     render(<App />);
-    expect(await screen.findByText("Who's climbing?")).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: 'Menu' }));
+    expect(screen.getByRole('button', { name: "Who's climbing?" })).toBeInTheDocument();
   });
 
   it('lists fetched climbers in the panel and selects one', async () => {
@@ -1474,10 +1494,10 @@ describe('App (climber picker)', () => {
     const user = userEvent.setup();
     render(<App />);
 
-    await user.click(await screen.findByText("Who's climbing?"));
+    await fromMenu(user, "Who's climbing?");
     await user.click(await screen.findByText('Bob'));
 
-    expect(await screen.findByRole('button', { name: 'Climbing as Bob' })).toBeInTheDocument();
+    await climbingAs('Bob');
     expect(localStorage.getItem('board-app:currentClimberId')).toBe('c2');
   });
 
@@ -1486,12 +1506,12 @@ describe('App (climber picker)', () => {
     const user = userEvent.setup();
     render(<App />);
 
-    await user.click(await screen.findByText("Who's climbing?"));
+    await fromMenu(user, "Who's climbing?");
     await user.type(screen.getByLabelText('New climber name'), 'Charlie');
     await user.click(screen.getByText('Add'));
 
     await waitFor(() => expect(createClimber).toHaveBeenCalledWith('Charlie'));
-    expect(await screen.findByRole('button', { name: 'Climbing as Charlie' })).toBeInTheDocument();
+    await climbingAs('Charlie');
   });
 
   it('restores a previously selected climber from localStorage on load', async () => {
@@ -1499,7 +1519,7 @@ describe('App (climber picker)', () => {
     listClimbers.mockResolvedValue([{ id: 'c1', name: 'Alice' }]);
     render(<App />);
 
-    expect(await screen.findByRole('button', { name: 'Climbing as Alice' })).toBeInTheDocument();
+    await climbingAs('Alice');
   });
 
   it('ignores a stored climber id that no longer matches any fetched climber', async () => {
@@ -1507,49 +1527,145 @@ describe('App (climber picker)', () => {
     listClimbers.mockResolvedValue([{ id: 'c1', name: 'Alice' }]);
     render(<App />);
 
-    expect(await screen.findByText("Who's climbing?")).toBeInTheDocument();
-  });
-  it('shows just your name on the pill, beside the logbook and board stats buttons', async () => {
-    localStorage.setItem('board-app:currentClimberId', 'c1');
-    listClimbers.mockResolvedValue([{ id: 'c1', name: 'Rob' }]);
-    render(<App />);
-    const pill = await screen.findByRole('button', { name: 'Climbing as Rob' });
-    expect(pill.textContent).toBe('Rob');
-    expect(screen.getByRole('button', { name: 'Logbook' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Board stats' })).toBeInTheDocument();
-  });
-  it("never cuts off Who's climbing?, so it can still be read and tapped", async () => {
-    render(<App />);
-    const prompt = await screen.findByText("Who's climbing?");
-    expect(prompt).not.toHaveStyle({ maxWidth: '120px' });
-    expect(prompt).not.toHaveStyle({ textOverflow: 'ellipsis' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Menu' }));
+    expect(screen.getByRole('button', { name: "Who's climbing?" })).toBeInTheDocument();
   });
 
-  // Too wide for the row beside the filters, the group drops a line. Sized to
-  // its content, it then starts on the left under the filters instead of being
-  // stretched across and pushed to the right.
-  it("drops the buttons under the filters on the left when Who's climbing? doesn't fit", async () => {
+  it('ticks whoever is climbing now', async () => {
+    localStorage.setItem('board-app:currentClimberId', 'c1');
+    listClimbers.mockResolvedValue([{ id: 'c1', name: 'Alice' }, { id: 'c2', name: 'Bob' }]);
+    const user = userEvent.setup();
     render(<App />);
-    await screen.findByText("Who's climbing?");
-    const group = screen.getByRole('button', { name: 'Logbook' }).parentElement;
-    expect(group).toHaveStyle({ flexGrow: '0', flexShrink: '0', flexBasis: 'auto' });
+    await fromMenu(user, 'Climbing as Alice');
+    expect(screen.getByRole('button', { name: 'Alice' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Bob' })).toHaveAttribute('aria-pressed', 'false');
   });
 
-  it('keeps a picked climber beside the filters, the group taking the rest of the row', async () => {
-    localStorage.setItem('board-app:currentClimberId', 'c1');
-    listClimbers.mockResolvedValue([{ id: 'c1', name: 'Rob' }]);
+  it("says so in the sheet when a climber can't be added, and keeps it open", async () => {
+    createClimber.mockRejectedValue(new Error('offline'));
+    const user = userEvent.setup();
     render(<App />);
-    await screen.findByRole('button', { name: 'Climbing as Rob' });
-    const group = screen.getByRole('button', { name: 'Logbook' }).parentElement;
-    expect(group).toHaveStyle({ flexGrow: '1', flexShrink: '1', flexBasis: '0px' });
+    await fromMenu(user, "Who's climbing?");
+    const sheet = within(screen.getByRole('dialog', { name: "Who's climbing?" }));
+    await user.type(sheet.getByLabelText('New climber name'), 'Charlie');
+    await user.click(sheet.getByText('Add'));
+    expect(await sheet.findByRole('alert')).toHaveTextContent('Could not add that climber');
   });
 
-  it('cuts off only a long climber name, which gives way before the row would wrap', async () => {
-    localStorage.setItem('board-app:currentClimberId', 'c1');
-    listClimbers.mockResolvedValue([{ id: 'c1', name: 'Bartholomew-Smythe' }]);
+  it('picks a climber without leaving the problem you are on', async () => {
+    listProblems.mockResolvedValue([{ id: 'p1', name: 'Gaston Traverse', grade: 'V5', setter: 'Rob', notes: 'Match on the sloper', holds: [] }]);
+    listClimbers.mockResolvedValue([{ id: 'c1', name: 'Alice' }]);
+    const user = userEvent.setup();
     render(<App />);
-    const pill = await screen.findByRole('button', { name: 'Climbing as Bartholomew-Smythe' });
-    expect(pill).toHaveStyle({ maxWidth: '120px', textOverflow: 'ellipsis' });
+    await user.click(await screen.findByText('Gaston Traverse'));
+    await user.click(await screen.findByRole('button', { name: 'Pick a climber' }));
+    await user.click(screen.getByRole('button', { name: 'Alice' }));
+    expect(screen.getByText('Match on the sloper')).toBeInTheDocument();
+    expect(screen.getByText('Log a send')).toBeInTheDocument();
+  });
+});
+
+describe('App (menu)', () => {
+  it('opens over the page from the corner, with everything in it', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const burger = await screen.findByRole('button', { name: 'Menu' });
+    expect(burger).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('button', { name: 'Logbook' })).not.toBeInTheDocument();
+    await user.click(burger);
+    const menu = screen.getByRole('dialog', { name: 'Menu' });
+    expect(menu).toHaveStyle({ position: 'fixed' });
+    expect(within(menu).getAllByRole('button').map((b) => b.textContent)).toEqual(["Who's climbing?", 'Warm-up', 'Logbook', 'Board stats', 'Settings']);
+    expect(burger).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('has the injury log in it only while signed in', async () => {
+    getTweaksSession.mockResolvedValue({ user: { id: 'u1' } });
+    const user = userEvent.setup();
+    render(<App />);
+    await fromMenu(user, 'Injury log');
+    expect(screen.getByText('INJURY LOG')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Board' }));
+    expect(await screen.findByText('THE BOARD')).toBeInTheDocument();
+  });
+
+  it('closes on a tap outside or Escape, and stays on the board', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'Menu' }));
+    await user.click(screen.getByRole('dialog', { name: 'Menu' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Menu' }));
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByText('THE BOARD')).toBeInTheDocument();
+  });
+
+  it('closes once you pick something, and is closed when you come back', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await fromMenu(user, 'Board stats');
+    expect(screen.getByRole('heading', { name: 'Board stats' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Board' }));
+    expect(await screen.findByText('THE BOARD')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});
+
+describe('App (settings)', () => {
+  const colour = (name) => document.documentElement.style.getPropertyValue(name);
+
+  it('changes the colours for anyone, and keeps them for next time', async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(<App />);
+    expect(colour('--accent')).toBe('#D9552B');
+    await openSettings(user);
+    await user.click(screen.getByRole('button', { name: 'Lime' }));
+    await user.click(screen.getByRole('button', { name: 'Navy' }));
+    expect(colour('--accent')).toBe('#B5D33D');
+    expect(colour('--bg')).toBe('#111827');
+    unmount();
+    document.documentElement.removeAttribute('style');
+    render(<App />);
+    expect(colour('--accent')).toBe('#B5D33D');
+    await openSettings(user);
+    await user.click(screen.getByRole('button', { name: "Back to the board's colours" }));
+    expect(colour('--accent')).toBe('#D9552B');
+    expect(colour('--bg')).toBe('#17181A');
+  });
+
+  it('leaves the board photo out', async () => {
+    getOrCreateBoard.mockResolvedValue({ ...BOARD, photo_url: 'https://cdn.example/b1.jpg' });
+    render(<App />);
+    await openSettings();
+    expect(screen.queryByAltText('Climbing board')).not.toBeInTheDocument();
+  });
+
+  it('unlocks board setup right there, and the menu then has the injury log', async () => {
+    signInToTweaks.mockResolvedValue(true);
+    const user = userEvent.setup();
+    render(<App />);
+    await openSettings(user);
+    await user.click(screen.getByRole('button', { name: 'Unlock board setup' }));
+    await user.type(screen.getByLabelText('Password'), 'hunter2');
+    await user.click(screen.getByRole('button', { name: 'Unlock' }));
+    expect(await screen.findByLabelText('New photo')).toBeInTheDocument();
+    expect(screen.getByText('SETTINGS')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Board' }));
+    await fromMenu(user, 'Injury log');
+    expect(screen.getByText('INJURY LOG')).toBeInTheDocument();
+  });
+
+  it('stays in Settings when the password sheet is closed', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await openSettings(user);
+    await user.click(screen.getByRole('button', { name: 'Unlock board setup' }));
+    await user.click(screen.getByRole('dialog', { name: 'Board password' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByText('SETTINGS')).toBeInTheDocument();
   });
 });
 
@@ -1588,7 +1704,7 @@ describe('App (flash)', () => {
     expect(within(entry('Rob · 22 Aug 2026')).getByText('Flash')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /board/i }));
-    await user.click(await screen.findByRole('button', { name: 'Logbook' }));
+    await fromMenu(user, 'Logbook');
     await user.click(screen.getByRole('button', { name: /Sat 22 Aug.*1 problem · 1 new · 1 flash/ }));
     expect(within(screen.getByRole('listitem')).getByText('Flash')).toBeInTheDocument();
   });
@@ -1653,8 +1769,8 @@ describe('App (logbook)', () => {
     listBoardTicks.mockResolvedValue(TICKS);
     render(<App />);
     const user = userEvent.setup();
-    await screen.findByRole("button", { name: `Climbing as ${name}` });
-    await user.click(screen.getByRole('button', { name: 'Logbook' }));
+    await climbingAs(name);
+    await fromMenu(user, 'Logbook');
     return user;
   };
   const day = (label) => screen.getByRole('button', { name: new RegExp(label) });
@@ -1686,8 +1802,8 @@ describe('App (logbook)', () => {
     listProblems.mockResolvedValue(PROBLEMS);
     render(<App />);
     const user = userEvent.setup();
-    await screen.findByRole('button', { name: 'Climbing as Rob' });
-    await user.click(screen.getByRole('button', { name: 'Logbook' }));
+    await climbingAs('Rob');
+    await fromMenu(user, 'Logbook');
 
     expect(screen.getAllByRole('heading', { name: /^(October|September) 2026$/ }).map((h) => h.textContent))
       .toEqual(['October 2026', 'September 2026']);
@@ -1756,7 +1872,7 @@ describe('App (logbook)', () => {
     render(<App />);
     const user = userEvent.setup();
 
-    await user.click(await screen.findByRole('button', { name: 'Logbook' }));
+    await fromMenu(user, 'Logbook');
     expect(screen.getByText('Select who you are to see your logbook')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Pick a climber' }));
@@ -1848,7 +1964,7 @@ describe('App (board stats)', () => {
   const openStats = async () => {
     render(<App />);
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Board stats' }));
+    await fromMenu(user, 'Board stats');
     return user;
   };
 
@@ -1945,20 +2061,20 @@ describe('App (warm-up screen)', () => {
     { id: 'p2', name: 'Crimp City', grade: 'V3', setter: 'Rob', notes: '', holds: [], send_count: 1, last_sent_on: '2026-09-10' },
   ];
 
-  it('opens from the header and shows the empty state when there is no ladder', async () => {
+  it('opens from the menu and shows the empty state when there is no ladder', async () => {
     listProblems.mockResolvedValue(PROBLEMS);
     render(<App />);
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: /warm-up/i }));
+    await fromMenu(user, /warm-up/i);
     expect(await screen.findByText('No warm-up yet')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Build your ladder' })).toBeInTheDocument();
     expect(listWarmupSessions).not.toHaveBeenCalled();
   });
 
-  it('keeps New problem in the header alongside Warm-up', async () => {
+  it('keeps New problem in the header, alongside the menu', async () => {
     render(<App />);
     expect(await screen.findByRole('button', { name: /new problem/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /warm-up/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Menu' })).toBeInTheDocument();
   });
 
   it('lists fixed, random and removed rungs, plus past sessions', async () => {
@@ -1974,7 +2090,7 @@ describe('App (warm-up screen)', () => {
     localStorage.setItem('board-app:currentClimberId', 'c1');
     render(<App />);
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: /warm-up/i }));
+    await fromMenu(user, /warm-up/i);
     expect(await screen.findByText('Jug Haul')).toBeInTheDocument();
     expect(screen.getByText('random V2')).toBeInTheDocument();
     expect(screen.getByText('Problem removed')).toBeInTheDocument();
@@ -1988,7 +2104,7 @@ describe('App (warm-up screen)', () => {
     listProblems.mockResolvedValue(PROBLEMS);
     render(<App />);
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: /warm-up/i }));
+    await fromMenu(user, /warm-up/i);
     expect(await screen.findByRole('button', { name: 'Select who you are first' })).toBeDisabled();
   });
 
@@ -1999,7 +2115,7 @@ describe('App (warm-up screen)', () => {
     localStorage.setItem('board-app:currentClimberId', 'c1');
     render(<App />);
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: /warm-up/i }));
+    await fromMenu(user, /warm-up/i);
     expect(await screen.findByRole('button', { name: 'Start warm-up' })).toBeEnabled();
   });
 
@@ -2009,7 +2125,7 @@ describe('App (warm-up screen)', () => {
     listWarmupSessions.mockResolvedValue([{ id: 's1', done_on: '2026-09-27', climbed_by: 'Rob', feel: 'strong', problem_ids: ['p1'], sent_ids: ['p1'] }]);
     render(<App />);
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: /warm-up/i }));
+    await fromMenu(user, /warm-up/i);
     await screen.findByRole('button', { name: 'Select who you are first' });
     expect(screen.queryByText('Last sessions')).not.toBeInTheDocument();
     expect(listWarmupSessions).not.toHaveBeenCalled();
@@ -2022,7 +2138,7 @@ describe('App (warm-up screen)', () => {
     localStorage.setItem('board-app:currentClimberId', 'c1');
     render(<App />);
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: /warm-up/i }));
+    await fromMenu(user, /warm-up/i);
     const start = await screen.findByRole('button', { name: 'Start warm-up' });
     const heading = screen.getByText(/Warm-up ladder · 1 rungs?/);
     expect(start.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -2039,12 +2155,12 @@ describe('App (warm-up screen)', () => {
       : Promise.resolve([{ id: 's2', done_on: '2026-09-28', climbed_by: 'Shawn', feel: 'normal', problem_ids: ['p1'], sent_ids: [], notes: 'Shawn row' }])));
     render(<App />);
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: /warm-up/i }));
+    await fromMenu(user, /warm-up/i);
     await waitFor(() => expect(listWarmupSessions).toHaveBeenCalledWith('b1', 'Rob'));
     await user.click(screen.getByRole('button', { name: /board/i }));
-    await user.click(await screen.findByRole('button', { name: 'Climbing as Rob' }));
+    await fromMenu(user, 'Climbing as Rob');
     await user.click(screen.getByRole('button', { name: 'Shawn' }));
-    await user.click(screen.getByRole('button', { name: /warm-up/i }));
+    await fromMenu(user, /warm-up/i);
     expect(await screen.findByText('Shawn row')).toBeInTheDocument();
     await act(async () => resolveRob([{ id: 's1', done_on: '2026-09-27', climbed_by: 'Rob', feel: 'strong', problem_ids: ['p1'], sent_ids: ['p1'], notes: 'Rob row' }]));
     expect(screen.queryByText('Rob row')).not.toBeInTheDocument();
@@ -2055,7 +2171,7 @@ describe('App (warm-up screen)', () => {
     listProblems.mockResolvedValue(PROBLEMS);
     render(<App />);
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: /warm-up/i }));
+    await fromMenu(user, /warm-up/i);
     await user.click(await screen.findByRole('button', { name: /board/i }));
     expect(await screen.findByText('THE BOARD')).toBeInTheDocument();
   });
@@ -2068,7 +2184,7 @@ describe('App (warm-up editor)', () => {
   ];
 
   const openEditor = async (user) => {
-    await user.click(await screen.findByRole('button', { name: /warm-up/i }));
+    await fromMenu(user, /warm-up/i);
     await user.click(await screen.findByRole('button', { name: 'Build your ladder' }));
   };
 
@@ -2098,7 +2214,7 @@ describe('App (warm-up editor)', () => {
     saveWarmup.mockImplementation(async (id, rungs) => ({ ...BOARD, warmup: rungs }));
     render(<App />);
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: /warm-up/i }));
+    await fromMenu(user, /warm-up/i);
     await user.click(await screen.findByRole('button', { name: /edit/i }));
 
     await user.click(screen.getByRole('button', { name: 'Move rung 3 up' }));
@@ -2117,7 +2233,7 @@ describe('App (warm-up editor)', () => {
     saveWarmup.mockImplementation(async (id, rungs) => ({ ...BOARD, warmup: rungs }));
     render(<App />);
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: /warm-up/i }));
+    await fromMenu(user, /warm-up/i);
     await user.click(await screen.findByRole('button', { name: /edit/i }));
 
     await user.click(screen.getByRole('button', { name: 'Change rung 1' }));
@@ -2177,7 +2293,7 @@ describe('App (warm-up session)', () => {
     listWarmupSessions.mockImplementation(async () => [...saved]);
     render(<App />);
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: /warm-up/i }));
+    await fromMenu(user, /warm-up/i);
     await user.click(await screen.findByRole('button', { name: 'Start warm-up' }));
     return user;
   };
@@ -2303,7 +2419,7 @@ describe('App (warm-up review fixes)', () => {
     localStorage.setItem('board-app:currentClimberId', 'c1');
     render(<App />);
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: /warm-up/i }));
+    await fromMenu(user, /warm-up/i);
     await user.click(await screen.findByRole('button', { name: 'Start warm-up' }));
     return user;
   };
@@ -2313,7 +2429,7 @@ describe('App (warm-up review fixes)', () => {
     listProblems.mockResolvedValue(PROBLEMS);
     render(<App />);
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: /warm-up/i }));
+    await fromMenu(user, /warm-up/i);
     await user.click(await screen.findByRole('button', { name: /edit/i }));
     await user.click(screen.getByRole('button', { name: '+ Add a problem' }));
     expect(screen.getByRole('button', { name: /Pinch Party/ })).toBeInTheDocument();
@@ -2366,7 +2482,7 @@ describe('App (scroll position)', () => {
     const user = userEvent.setup();
     await screen.findByText('Crimpy Corner');
     scrollTo.mockClear();
-    await user.click(screen.getByRole('button', { name: 'Logbook' }));
+    await fromMenu(user, 'Logbook');
     expect(scrollTo).toHaveBeenLastCalledWith(0, 0);
   });
 
@@ -2376,7 +2492,7 @@ describe('App (scroll position)', () => {
     const user = userEvent.setup();
     await screen.findByText('Crimpy Corner');
     scrollTo.mockClear();
-    await user.click(screen.getByRole('button', { name: 'Board stats' }));
+    await fromMenu(user, 'Board stats');
     expect(scrollTo).toHaveBeenLastCalledWith(0, 0);
   });
 
@@ -2396,7 +2512,7 @@ describe('App (scroll position)', () => {
     render(<App />);
     const user = userEvent.setup();
     await screen.findByText('Crimpy Corner');
-    await user.click(screen.getByRole('button', { name: 'Logbook' }));
+    await fromMenu(user, 'Logbook');
     window.scrollY = 1200;
     await user.click(screen.getByRole('button', { name: 'Board' }));
     await screen.findByText('THE BOARD');
@@ -2408,7 +2524,7 @@ describe('App (scroll position)', () => {
     render(<App />);
     const user = userEvent.setup();
     await screen.findByText('Crimpy Corner');
-    await user.click(screen.getByRole('button', { name: 'Board stats' }));
+    await fromMenu(user, 'Board stats');
     window.scrollY = 1200;
     await user.click(screen.getByRole('button', { name: 'Board' }));
     await screen.findByText('THE BOARD');
@@ -2424,18 +2540,33 @@ describe('App (scroll position)', () => {
     ]);
     render(<App />);
     const user = userEvent.setup();
-    await screen.findByRole('button', { name: 'Climbing as Rob' });
-    await user.click(screen.getByRole('button', { name: 'Logbook' }));
+    await climbingAs('Rob');
+    await fromMenu(user, 'Logbook');
     window.scrollY = 300;
     await user.click(screen.getByRole('button', { name: /Tue 1 Sept/ }));
     await user.click(screen.getByRole('button', { name: /Crimpy Corner/ }));
     window.scrollY = 0;
-    await user.click(await screen.findByRole('button', { name: 'Logbook' }));
+    await user.click(screen.getByRole('button', { name: 'Logbook' })); // the Back link
     await screen.findByText("Rob's logbook");
     expect(scrollTo).toHaveBeenLastCalledWith(0, 300);
     await user.click(screen.getByRole('button', { name: 'Board' }));
     await screen.findByText('THE BOARD');
     expect(scrollTo).toHaveBeenLastCalledWith(0, 640);
+  });
+
+  // The photo is drawn afresh on the way back. Without its space kept, the page
+  // grew under you when it loaded, and you ended up further down the list.
+  it("keeps the photo's space on the way back, before it has loaded again", async () => {
+    getOrCreateBoard.mockResolvedValue({ ...BOARD, photo_url: 'https://cdn.example/b1.jpg' });
+    listProblems.mockResolvedValue(PROBLEMS);
+    render(<App />);
+    const user = userEvent.setup();
+    const photo = await screen.findByAltText('Climbing board');
+    Object.defineProperties(photo, { naturalWidth: { value: 1200 }, naturalHeight: { value: 1600 } });
+    fireEvent.load(photo);
+    await fromMenu(user, 'Logbook');
+    await user.click(screen.getByRole('button', { name: 'Board' }));
+    expect(await screen.findByAltText('Climbing board')).toHaveStyle({ aspectRatio: '1200 / 1600' });
   });
 
   it('puts you back where you were in the list when you go back', async () => {
@@ -2453,7 +2584,7 @@ describe('App (scroll position)', () => {
     listProblems.mockResolvedValue(PROBLEMS);
     render(<App />);
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Board stats' }));
+    await fromMenu(user, 'Board stats');
     await user.click(screen.getByRole('button', { name: /Crimpy Corner/ }));
     expect(scrollTo).toHaveBeenLastCalledWith(0, 0);
     window.scrollY = 0;
@@ -2471,8 +2602,8 @@ describe('App (scroll position)', () => {
     ]);
     render(<App />);
     const user = userEvent.setup();
-    await screen.findByRole('button', { name: 'Climbing as Rob' });
-    await user.click(screen.getByRole('button', { name: 'Logbook' }));
+    await climbingAs('Rob');
+    await fromMenu(user, 'Logbook');
     await user.click(screen.getByRole('button', { name: /Tue 1 Sept/ }));
     await user.click(screen.getByRole('button', { name: /Crimpy Corner/ }));
     expect(scrollTo).toHaveBeenLastCalledWith(0, 0);
@@ -2492,9 +2623,9 @@ describe('App (scroll position)', () => {
     updateProblem.mockResolvedValue({ ...PROBLEMS[1], name: 'Crimpy Corner v2' });
     render(<App />);
     const user = userEvent.setup();
-    await screen.findByRole('button', { name: 'Climbing as Rob' });
+    await climbingAs('Rob');
     window.scrollY = 0;
-    await user.click(screen.getByRole('button', { name: 'Logbook' }));
+    await fromMenu(user, 'Logbook');
     window.scrollY = 640;
     await user.click(screen.getByRole('button', { name: /Tue 1 Sept/ }));
     await user.click(screen.getByRole('button', { name: /Crimpy Corner/ }));
@@ -2502,18 +2633,8 @@ describe('App (scroll position)', () => {
     await user.click(screen.getByText('Save changes'));
     await screen.findByText('THE BOARD');
 
-    await user.click(screen.getByRole('button', { name: 'Logbook' }));
+    await fromMenu(user, 'Logbook');
     await screen.findByText("Rob's logbook");
-    expect(scrollTo).not.toHaveBeenCalledWith(0, 640);
-  });
-
-  it('keeps the climber picker in view when a problem sends you to pick who you are', async () => {
-    listProblems.mockResolvedValue(PROBLEMS);
-    render(<App />);
-    const user = userEvent.setup();
-    await user.click(await screen.findByText('Crimpy Corner'));
-    await user.click(await screen.findByRole('button', { name: 'Pick a climber' }));
-    await screen.findByText('THE BOARD');
     expect(scrollTo).not.toHaveBeenCalledWith(0, 640);
   });
 
@@ -2523,7 +2644,7 @@ describe('App (scroll position)', () => {
     const user = userEvent.setup();
     await screen.findByText('Crimpy Corner');
     scrollTo.mockClear();
-    await user.click(screen.getByRole('button', { name: /warm-up/i }));
+    await fromMenu(user, /warm-up/i);
     expect(scrollTo).toHaveBeenLastCalledWith(0, 0);
     window.scrollY = 1200;
     await user.click(await screen.findByRole('button', { name: /board/i }));
@@ -2531,7 +2652,7 @@ describe('App (scroll position)', () => {
     expect(scrollTo).toHaveBeenLastCalledWith(0, 640);
   });
 
-  it('lands at the top of the board after a new photo from Tweaks, with the photo in view', async () => {
+  it('lands at the top of the board after a new photo from Settings, with the photo in view', async () => {
     getTweaksSession.mockResolvedValue({ user: { id: 'u1' } });
     getOrCreateBoard.mockResolvedValue({ ...BOARD, photo_url: 'https://cdn.example/b1.jpg' });
     resizeFileToBlob.mockResolvedValue(new Blob(['x']));
@@ -2540,7 +2661,7 @@ describe('App (scroll position)', () => {
     render(<App />);
     const user = userEvent.setup();
     await screen.findByText('Crimpy Corner');
-    await holdTitle();
+    await openSettings(user);
     scrollTo.mockClear();
     await user.upload(screen.getByLabelText('New photo'), new File(['x'], 'b.jpg', { type: 'image/jpeg' }));
     await screen.findByText('THE BOARD');
@@ -2562,7 +2683,7 @@ describe('App (deleting a warm-up session)', () => {
     listWarmupSessions.mockResolvedValue(SESSIONS);
     render(<App />);
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: /warm-up/i }));
+    await fromMenu(user, /warm-up/i);
     await screen.findAllByRole('listitem');
     return user;
   };
@@ -2626,6 +2747,7 @@ describe('App (refreshing the list)', () => {
     listProblems.mockResolvedValueOnce([GASTON]).mockResolvedValue([CRIMPY, GASTON]);
     render(<App />);
     await screen.findByText('Gaston Traverse');
+    await act(async () => {}); // until it's listening for touches
 
     act(() => { touch('touchstart', 100); });
     let move;
@@ -2640,6 +2762,7 @@ describe('App (refreshing the list)', () => {
     listProblems.mockResolvedValue([GASTON]);
     render(<App />);
     await screen.findByText('Gaston Traverse');
+    await act(async () => {}); // until it's listening for touches
 
     act(() => { touch('touchstart', 100); });
     act(() => { touch('touchmove', 130); });
@@ -2722,7 +2845,7 @@ describe('App (volume faces on a problem)', () => {
   });
 });
 
-describe('App (Tweaks door and board setup)', () => {
+describe('App (the password, and board setup)', () => {
   const WITH_PHOTO = { ...BOARD, photo_url: 'https://cdn.example/b1.jpg' };
   const climbAs = (name) => {
     localStorage.setItem('board-app:currentClimberId', 'c1');
@@ -2733,20 +2856,20 @@ describe('App (Tweaks door and board setup)', () => {
   it('asks for the password on a long press when signed out', async () => {
     render(<App />);
     await holdTitle();
-    expect(screen.getByRole('dialog', { name: 'Tweaks' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Board password' })).toBeInTheDocument();
   });
 
   it("keeps the password sheet open through the click iOS sends as the finger lifts", async () => {
     render(<App />);
-    await holdTitle(() => screen.getByRole('dialog', { name: 'Tweaks' }));
-    expect(screen.getByRole('dialog', { name: 'Tweaks' })).toBeInTheDocument();
+    await holdTitle(() => screen.getByRole('dialog', { name: 'Board password' }));
+    expect(screen.getByRole('dialog', { name: 'Board password' })).toBeInTheDocument();
   });
 
-  it("stays in Tweaks through the click iOS sends as the finger lifts", async () => {
+  it("stays in the injury log through the click iOS sends as the finger lifts", async () => {
     signedIn();
     render(<App />);
     await holdTitle(() => screen.getByRole('button', { name: /board/i }));
-    expect(screen.getByText('TWEAKS')).toBeInTheDocument();
+    expect(screen.getByText('INJURY LOG')).toBeInTheDocument();
   });
 
   it('does nothing on a quick tap', async () => {
@@ -2758,7 +2881,7 @@ describe('App (Tweaks door and board setup)', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('opens Tweaks with the right password', async () => {
+  it('opens the injury log with the right password', async () => {
     signInToTweaks.mockResolvedValue(true);
     render(<App />);
     const user = userEvent.setup();
@@ -2766,15 +2889,14 @@ describe('App (Tweaks door and board setup)', () => {
     await user.type(screen.getByLabelText('Password'), 'hunter2');
     await user.click(screen.getByRole('button', { name: 'Unlock' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(screen.getByText('TWEAKS')).toBeInTheDocument();
-    expect(screen.getByText('Board setup')).toBeInTheDocument();
+    expect(screen.getByText('INJURY LOG')).toBeInTheDocument();
   });
 
   it('goes straight in when already signed in', async () => {
     signedIn();
     render(<App />);
     await holdTitle();
-    expect(screen.getByText('TWEAKS')).toBeInTheDocument();
+    expect(screen.getByText('INJURY LOG')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
@@ -2782,7 +2904,7 @@ describe('App (Tweaks door and board setup)', () => {
     climbAs('Rob');
     getOrCreateBoard.mockResolvedValue(WITH_PHOTO);
     render(<App />);
-    await screen.findByRole('button', { name: 'Climbing as Rob' });
+    await climbingAs('Rob');
     expect(screen.queryByLabelText('Replace board photo')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Volumes' })).not.toBeInTheDocument();
   });
@@ -2790,60 +2912,61 @@ describe('App (Tweaks door and board setup)', () => {
   it('still lets anyone upload the first photo of a board that has none', async () => {
     climbAs('Shawn');
     render(<App />);
-    await screen.findByRole('button', { name: 'Climbing as Shawn' });
+    await climbingAs('Shawn');
     expect(screen.getByLabelText('Upload a photo of your board')).toBeInTheDocument();
   });
 
-  it('opens Volumes from Tweaks, and its back link returns to Tweaks', async () => {
+  it('opens Volumes from Settings, and its back link returns there', async () => {
     signedIn();
     getOrCreateBoard.mockResolvedValue(WITH_PHOTO);
     render(<App />);
     const user = userEvent.setup();
-    await holdTitle();
+    await openSettings(user);
     await user.click(screen.getByRole('button', { name: 'Volumes' }));
     expect(await screen.findByText(/No volumes yet/)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /tweaks/i }));
-    expect(screen.getByText('TWEAKS')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Settings' }));
+    expect(screen.getByText('SETTINGS')).toBeInTheDocument();
   });
 
-  it('goes back to the board after a new photo from Tweaks', async () => {
+  it('goes back to the board after a new photo from Settings', async () => {
     signedIn();
     getOrCreateBoard.mockResolvedValue(WITH_PHOTO);
     resizeFileToBlob.mockResolvedValue(new Blob(['x']));
     uploadBoardPhoto.mockResolvedValue({ ...WITH_PHOTO, photo_url: 'https://cdn.example/new.jpg' });
     render(<App />);
     const user = userEvent.setup();
-    await holdTitle();
+    await openSettings(user);
     await user.upload(screen.getByLabelText('New photo'), new File(['x'], 'b.jpg', { type: 'image/jpeg' }));
     expect(await screen.findByText('THE BOARD')).toBeInTheDocument();
     expect(uploadBoardPhoto).toHaveBeenCalledWith('b1', expect.anything());
   });
 
-  it('signs out back to the board, and the next long press asks again', async () => {
+  it('signs out and stays in Settings, and the next long press asks again', async () => {
     signedIn();
     signOutOfTweaks.mockResolvedValue();
     render(<App />);
     const user = userEvent.setup();
-    await holdTitle();
+    await openSettings(user);
     await user.click(screen.getByRole('button', { name: 'Sign out' }));
-    expect(await screen.findByText('THE BOARD')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Unlock board setup' })).toBeInTheDocument();
     expect(signOutOfTweaks).toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Board' }));
     await holdTitle();
-    expect(screen.getByRole('dialog', { name: 'Tweaks' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Board password' })).toBeInTheDocument();
   });
 
-  it('signs out back to the board straight away, even with the server slow to answer', async () => {
+  it('locks board setup straight away, even with the server slow to answer', async () => {
     signedIn();
     signOutOfTweaks.mockReturnValue(new Promise(() => {}));
     render(<App />);
     const user = userEvent.setup();
-    await holdTitle();
+    await openSettings(user);
     await user.click(screen.getByRole('button', { name: 'Sign out' }));
-    expect(screen.getByText('THE BOARD')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Unlock board setup' })).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('goes from Tweaks back to the board', async () => {
+  it('goes from the injury log back to the board', async () => {
     signedIn();
     render(<App />);
     const user = userEvent.setup();
@@ -2880,7 +3003,7 @@ describe('App (injury log)', () => {
     await screen.findByText('RH RING FINGER');
   }
 
-  it('shows the open injury in Tweaks', async () => {
+  it('shows the open injury in the injury log', async () => {
     render(<App />);
     await holdTitle();
     expect(await screen.findByText('RH ring finger')).toBeInTheDocument();
@@ -2905,8 +3028,8 @@ describe('App (injury log)', () => {
     const user = userEvent.setup();
     await openTheInjury(user);
     expect(screen.getByText('Check-ins')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /tweaks/i }));
-    expect(await screen.findByText('TWEAKS')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Injury log' }));
+    expect(await screen.findByText('INJURY LOG')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /board/i }));
     expect(await screen.findByText('THE BOARD')).toBeInTheDocument();
   });
@@ -2949,19 +3072,19 @@ describe('App (injury log)', () => {
     listInjuries.mockRejectedValue({ code: '42501' });
     render(<App />);
     await holdTitle();
-    expect(await screen.findByRole('dialog', { name: 'Tweaks' })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'Board password' })).toBeInTheDocument();
   });
 
   it('goes back to the board if the password sheet is closed instead', async () => {
     listInjuries.mockRejectedValue({ code: '42501' });
     render(<App />);
     await holdTitle();
-    fireEvent.click(await screen.findByRole('dialog', { name: 'Tweaks' }));
+    fireEvent.click(await screen.findByRole('dialog', { name: 'Board password' }));
     expect(await screen.findByText('THE BOARD')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('stays in Tweaks and reloads after unlocking again', async () => {
+  it('stays in the injury log and reloads after unlocking again', async () => {
     listInjuries.mockRejectedValueOnce({ code: '42501' });
     signInToTweaks.mockResolvedValue(true);
     render(<App />);
@@ -2970,7 +3093,7 @@ describe('App (injury log)', () => {
     await user.type(await screen.findByLabelText('Password'), 'hunter2');
     await user.click(screen.getByRole('button', { name: 'Unlock' }));
     expect(await screen.findByText('RH ring finger')).toBeInTheDocument();
-    expect(screen.getByText('TWEAKS')).toBeInTheDocument();
+    expect(screen.getByText('INJURY LOG')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
@@ -2987,7 +3110,7 @@ describe('App (injury log)', () => {
     await user.click(screen.getByRole('button', { name: 'Save check-in' }));
     await user.type(await screen.findByLabelText('Password'), 'hunter2');
     await user.click(screen.getByRole('button', { name: 'Unlock' }));
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Tweaks' })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Board password' })).not.toBeInTheDocument());
     expect(screen.getByLabelText("How's it feeling?")).toHaveValue('Bit stiff');
     await user.click(screen.getByRole('button', { name: 'Save check-in' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -3025,7 +3148,7 @@ describe('App (volumes setup)', () => {
   });
 
   async function openVolumes(user) {
-    await holdTitle();
+    await openSettings(user);
     await user.click(await screen.findByRole('button', { name: 'Volumes' }));
     const photo = await screen.findByAltText('Climbing board');
     vi.spyOn(photo.parentElement, 'getBoundingClientRect').mockReturnValue({
@@ -3036,8 +3159,8 @@ describe('App (volumes setup)', () => {
 
   it('has no Volumes button until the board has a photo', async () => {
     render(<App />);
-    await holdTitle();
-    expect(screen.getByText('TWEAKS')).toBeInTheDocument();
+    await openSettings();
+    expect(screen.getByText('SETTINGS')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Volumes' })).not.toBeInTheDocument();
   });
 
@@ -3455,7 +3578,7 @@ describe('App (provisional grades)', () => {
     listBoardVotes.mockResolvedValue(votes);
     render(<App />);
     const user = userEvent.setup();
-    await screen.findByRole('button', { name: 'Climbing as Rob' });
+    await climbingAs('Rob');
     return user;
   };
   const open = async (user, name = 'Crimp Line') => {
@@ -3542,7 +3665,7 @@ describe('App (provisional grades)', () => {
 
   it('counts a provisional send in the logbook', async () => {
     const user = await load();
-    await user.click(screen.getByRole('button', { name: 'Logbook' }));
+    await fromMenu(user, 'Logbook');
     await user.click(screen.getByRole('button', { name: /1 problem/ }));
     expect(screen.getByText('V5?')).toBeInTheDocument();
   });
@@ -3565,7 +3688,7 @@ describe('App (confirming a provisional grade)', () => {
     listBoardVotes.mockResolvedValue([ROB_VOTE, SHAWN_VOTE]);
     render(<App />);
     const user = userEvent.setup();
-    await screen.findByRole('button', { name: 'Climbing as Rob' });
+    await climbingAs('Rob');
     // Let the stored Tweaks session settle, so a missing gate can't hide behind 'checking'.
     await waitFor(() => expect(getTweaksSession).toHaveBeenCalled());
     await act(async () => {});
@@ -3659,7 +3782,7 @@ describe('App (warm-up with provisional grades)', () => {
     listBoardVotes.mockResolvedValue([VOTE]);
     render(<App />);
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: /warm-up/i }));
+    await fromMenu(user, /warm-up/i);
     return user;
   };
 
@@ -3772,7 +3895,7 @@ describe('App (projects)', () => {
     listProblems.mockResolvedValue([HYPERBOLE]);
     listBoardProjectSessions.mockResolvedValue([session('p1', 'Shawn', daysAgo(1))]);
     render(<App />);
-    await screen.findByRole('button', { name: 'Climbing as Rob' });
+    await climbingAs('Rob');
     expect(screen.queryByRole('region', { name: 'Your projects' })).not.toBeInTheDocument();
   });
 
@@ -3838,7 +3961,7 @@ describe('App (projects)', () => {
     ]);
     render(<App />);
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Logbook' }));
+    await fromMenu(user, 'Logbook');
     await user.click(await screen.findByRole('button', { name: /Fri 20 Nov/ }));
     expect((await screen.findByText('Hyperbole')).closest('li')).toHaveTextContent('3 sessions');
     expect(screen.getByText('Crimp Lord').closest('li')).toHaveTextContent('First session');
@@ -4113,15 +4236,15 @@ describe('App (move problems)', () => {
   });
 
   async function openMove(user) {
-    await holdTitle();
+    await openSettings(user);
     await user.click(await screen.findByRole('button', { name: /Move problems/ }));
   }
 
-  it('offers the tool in Tweaks while problems are on an older photo', async () => {
+  it('offers the tool in Settings while problems are on an older photo', async () => {
     getOrCreateBoard.mockResolvedValue(board());
     listProblems.mockResolvedValue([P1, P2]);
     render(<App />);
-    await holdTitle();
+    await openSettings();
     expect(await screen.findByRole('button', { name: 'Move problems · 2' })).toBeInTheDocument();
     expect(screen.getByText('Same spot, same height, 1× lens — tape a mark on the floor.')).toBeInTheDocument();
   });
@@ -4130,8 +4253,7 @@ describe('App (move problems)', () => {
     getOrCreateBoard.mockResolvedValue(board());
     listProblems.mockResolvedValue([{ ...P1, photo_url: NEW }]);
     render(<App />);
-    await holdTitle();
-    await screen.findByText('TWEAKS');
+    await openSettings();
     expect(screen.queryByRole('button', { name: /Move problems|Moved problems/ })).not.toBeInTheDocument();
   });
 
@@ -4394,7 +4516,7 @@ describe('App (move problems)', () => {
     });
 
     async function openMoved(user) {
-      await holdTitle();
+      await openSettings(user);
       await user.click(await screen.findByRole('button', { name: 'Moved problems' }));
     }
 
@@ -4473,14 +4595,14 @@ describe('App (move problems)', () => {
       expect(screen.getByText('2 of 2 · 1 checked again')).toBeInTheDocument();
     });
 
-    it('ends once every problem is checked and you go back to Tweaks', async () => {
+    it('ends once every problem is checked and you go back to Settings', async () => {
       render(<App />);
       const user = userEvent.setup();
       await startCheckAgain(user);
       await user.click(screen.getByRole('button', { name: 'Looks good' }));
       await user.click(await screen.findByRole('button', { name: 'Looks good' }));
       expect(await screen.findByText('All checked again.')).toBeInTheDocument();
-      await user.click(screen.getByRole('button', { name: 'Back to Tweaks' }));
+      await user.click(screen.getByRole('button', { name: 'Back to Settings' }));
 
       await user.click(await screen.findByRole('button', { name: 'Moved problems' }));
       expect(screen.getByText(/· 2 moved$/)).toBeInTheDocument();
@@ -4567,7 +4689,7 @@ describe('App (system back and edge swipe)', () => {
   it('Android back from a problem opened in Stats returns to Stats, then the list', async () => {
     render(<App />);
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Board stats' }));
+    await fromMenu(user, 'Board stats');
     await user.click(await screen.findByRole('button', { name: /Pinchin/ }));
     expect(await screen.findByRole('heading', { name: 'Pinchin' })).toBeInTheDocument();
     await androidBack();
@@ -4589,6 +4711,19 @@ describe('App (system back and edge swipe)', () => {
     expect(screen.queryByText('Squeeze the arete')).toBeNull();
   });
 
+  it('Android back closes the menu, then the climber sheet opened from it, and stays on the list', async () => {
+    render(<App />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Menu' }));
+    await androidBack();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await fromMenu(user, "Who's climbing?");
+    expect(screen.getByRole('dialog', { name: "Who's climbing?" })).toBeInTheDocument();
+    await androidBack();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText('THE BOARD')).toBeInTheDocument();
+  });
+
   it('Android back closes the password sheet on the list and stays on the list', async () => {
     render(<App />);
     await holdTitle();
@@ -4606,7 +4741,7 @@ describe('App (system back and edge swipe)', () => {
     localStorage.setItem('board-app:currentClimberId', 'c1');
     render(<App />);
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: /warm-up/i }));
+    await fromMenu(user, /warm-up/i);
     await user.click(await screen.findByRole('button', { name: 'Start warm-up' }));
     expect(await screen.findByText('WARM-UP')).toBeInTheDocument();
     await androidBack();
@@ -4657,7 +4792,7 @@ describe('App (hold map)', () => {
   };
   const openStatsAndPick = async () => {
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Board stats' }));
+    await fromMenu(user, 'Board stats');
     const wrapper = loadHeatmapPhoto();
     await waitFor(() => expect(screen.getAllByTestId('heat-spot')).toHaveLength(1));
     fireEvent.click(wrapper, { clientX: 450, clientY: 450 });
@@ -4670,7 +4805,7 @@ describe('App (hold map)', () => {
     const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     render(<App />);
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Board stats' }));
+    await fromMenu(user, 'Board stats');
     loadHeatmapPhoto();
     expect(screen.getByRole('heading', { name: 'Heatmap' })).toBeInTheDocument();
     await waitFor(() => expect(errSpy).toHaveBeenCalled());
@@ -4687,7 +4822,7 @@ describe('App (hold map)', () => {
     const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     render(<App />);
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Board stats' }));
+    await fromMenu(user, 'Board stats');
     const wrapper = loadHeatmapPhoto();
     await waitFor(() => expect(errSpy).toHaveBeenCalled());
     await waitFor(() => expect(screen.getAllByTestId('heat-spot')).toHaveLength(2));
@@ -4841,7 +4976,7 @@ describe('App (hold map)', () => {
 
     const openStats = async () => {
       const user = userEvent.setup();
-      await user.click(await screen.findByRole('button', { name: 'Board stats' }));
+      await fromMenu(user, 'Board stats');
       loadHeatmapPhoto();
       return user;
     };
@@ -4877,7 +5012,7 @@ describe('App (hold map)', () => {
       await user.click(await screen.findByText('Map the holds'));
       await waitFor(() => expect(loadSegmenter).toHaveBeenCalledTimes(1));
       await user.click(screen.getByRole('button', { name: /board/i }));
-      await user.click(await screen.findByRole('button', { name: 'Board stats' }));
+      await fromMenu(user, 'Board stats');
       loadHeatmapPhoto();
       await user.click(await screen.findByText('Map the holds'));
       await new Promise((r) => setTimeout(r, 20));
@@ -4896,7 +5031,7 @@ describe('App (hold map)', () => {
     try {
       render(<App />);
       const user = userEvent.setup();
-      await user.click(await screen.findByRole('button', { name: 'Board stats' }));
+      await fromMenu(user, 'Board stats');
       const wrapper = loadHeatmapPhoto();
       await waitFor(() => expect(screen.getAllByTestId('heat-spot')).toHaveLength(1));
       fireEvent.click(wrapper, { clientX: 500, clientY: 450 });
@@ -4926,7 +5061,7 @@ describe('App (hold map)', () => {
     try {
       render(<App />);
       const user = userEvent.setup();
-      await user.click(await screen.findByRole('button', { name: 'Board stats' }));
+      await fromMenu(user, 'Board stats');
       const wrapper = loadHeatmapPhoto();
       await waitFor(() => expect(screen.getAllByTestId('heat-spot')).toHaveLength(1));
       fireEvent.click(wrapper, { clientX: 500, clientY: 450 });

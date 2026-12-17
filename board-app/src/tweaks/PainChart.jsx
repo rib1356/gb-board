@@ -1,9 +1,9 @@
 import { CHART, painChartGeometry } from '../lib/painChart';
 
-const ACCENT = '#D9552B';
-const BAND = '#D9552B33';
-const BOARD = '#C08552';
-const GRID = '#34353a';
+const ACCENT = 'var(--accent)';
+const BAND = 'var(--accent-band)';
+const BOARD = 'var(--link)';
+const GRID = 'var(--grid)';
 const MUTED = '#8b8d91';
 const MONO = "'JetBrains Mono', monospace";
 

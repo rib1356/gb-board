@@ -37,6 +37,8 @@ nothing but the code. A push to `main` updates every board's site.
    | `VITE_BOARD_TITLE` | the title at the top of the app, e.g. `THE CAVE` (about 9 letters fit on a phone) |
    | `VITE_BOARD_OWNER` | the owner's name, exactly as they'll add it as a climber |
    | `VITE_INJURY_LOG` | `off` to leave out the injury log; leave this one out to keep it |
+   | `VITE_BOARD_COLOUR` | the main colour it starts on: `orange`, `red`, `peach`, `yellow`, `lime`, `teal`, `ice`, `purple`, `magenta`, `pink`, `sand` or `chalk` |
+   | `VITE_BOARD_BACKGROUND` | the background it starts on: `charcoal`, `black`, `slate`, `navy`, `forest`, `cocoa`, `wine` or `plum` |
 
 5. Deploy. If you change a variable later, redeploy for it to take effect.
 
@@ -48,9 +50,9 @@ Open the new address on a phone:
    board's problems, the keys are wrong: stop and fix them.
 2. Upload a board photo and add the owner as a climber.
 3. Set a test problem, log a send, then delete the problem.
-4. Long-press the title and sign in with the password from step 1.4. Later board
-   photos, the volumes and moving problems are in there. It's called **Tweaks**
-   with the injury log, and **Board setup** without it.
+4. Open **Settings** from the menu and unlock the board setup with the password
+   from step 1.4. Later board photos, the volumes and moving problems are in
+   there. With the injury log on, signing in also adds it to the menu.
 
 ## Looking after it
 

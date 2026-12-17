@@ -26,7 +26,7 @@ export default function HoldProblems({ spot, problems, onOpen, onSplit }) {
   };
   const rows = problemsOnHold(spot, problems);
   return (
-    <div data-testid="hold-problems" style={{ marginTop: 10, borderTop: '1px solid #2A2B2E' }}>
+    <div data-testid="hold-problems" style={{ marginTop: 10, borderTop: '1px solid var(--line-soft)' }}>
       <div style={{ padding: '10px 0 2px', fontSize: 11.5, color: muted, fontWeight: 600 }}>
         {rows.length === 0 ? 'No problems use this hold yet' : `Used by ${rows.length} ${rows.length === 1 ? 'problem' : 'problems'}`}
       </div>

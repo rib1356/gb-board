@@ -16,7 +16,7 @@ export default function Sheet({ label, onClose, children }) {
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
       style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}
     >
-      <div style={{ background: '#1e1f22', borderTop: '1px solid #3a3b3e', borderRadius: '18px 18px 0 0', padding: 16, width: '100%', maxWidth: 640, boxSizing: 'border-box', maxHeight: '90vh', overflowY: 'auto' }}>
+      <div style={{ background: 'var(--sheet)', borderTop: '1px solid var(--line)', borderRadius: '18px 18px 0 0', padding: 16, width: '100%', maxWidth: 640, boxSizing: 'border-box', maxHeight: '90vh', overflowY: 'auto' }}>
         {children}
       </div>
     </div>

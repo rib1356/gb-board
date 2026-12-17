@@ -11,10 +11,10 @@ const mono = "'JetBrains Mono', monospace";
 const activityLabel = Object.fromEntries(ACTIVITIES);
 
 const card = {
-  width: '100%', display: 'block', textAlign: 'left', background: '#232427', border: '1px solid #2A2B2E',
+  width: '100%', display: 'block', textAlign: 'left', background: 'var(--card)', border: '1px solid var(--line-soft)',
   borderRadius: 12, padding: '11px 12px', marginBottom: 8, color: '#EDEAE3', fontSize: 14, cursor: 'pointer', fontFamily: "'Inter'",
 };
-const tag = { fontSize: 11, border: '1px solid #3a3b3e', borderRadius: 999, padding: '2px 8px', color: '#b9bbbf' };
+const tag = { fontSize: 11, border: '1px solid var(--line)', borderRadius: 999, padding: '2px 8px', color: '#b9bbbf' };
 
 function Detail({ heading, text }) {
   if (!text) return null;
@@ -43,7 +43,7 @@ export default function InjuryPage({
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <span style={{
           borderRadius: 999, padding: '2px 8px', fontSize: 10.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.4,
-          background: closed ? '#3a3b3e' : '#D9552B', color: closed ? '#EDEAE3' : '#17181A',
+          background: closed ? 'var(--line)' : 'var(--accent)', color: closed ? '#EDEAE3' : '#17181A',
         }}>{closed ? 'Closed' : 'Open'}</span>
         <button onClick={onEdit} style={linkButton}>Edit</button>
       </div>
@@ -73,7 +73,7 @@ export default function InjuryPage({
         <>
           <h2 style={sectionHeading}>Same spot before</h2>
           {before.map((other) => (
-            <button key={other.id} onClick={() => onOpenInjury(other.id)} style={{ ...card, color: '#C08552', fontWeight: 600 }}>
+            <button key={other.id} onClick={() => onOpenInjury(other.id)} style={{ ...card, color: 'var(--link)', fontWeight: 600 }}>
               {[injuryTitle(other), other.what, monthYear(injuryStart(other, checkins))].filter(Boolean).join(' · ')}
             </button>
           ))}
@@ -86,7 +86,7 @@ export default function InjuryPage({
         <button key={c.id} onClick={() => onEditCheckin(c)} style={card}>
           <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 }}>
             <span style={{ fontWeight: 600 }}>{dayLabel(c.checked_on, today)}</span>
-            <span style={{ fontFamily: mono, fontWeight: 700, fontSize: 13, color: '#D9552B' }}>{formatPain(c)}</span>
+            <span style={{ fontFamily: mono, fontWeight: 700, fontSize: 13, color: 'var(--accent)' }}>{formatPain(c)}</span>
           </span>
           {c.activities.length > 0 && (
             <span style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 6 }}>
@@ -101,7 +101,7 @@ export default function InjuryPage({
         <button onClick={onReopen} style={{ ...primaryButton(true), width: '100%', marginTop: 12 }}>Reopen</button>
       ) : (
         <>
-          <div style={{ position: 'sticky', bottom: 0, padding: '12px 0', background: '#17181A' }}>
+          <div style={{ position: 'sticky', bottom: 0, padding: '12px 0', background: 'var(--bg)' }}>
             <button onClick={onCheckIn} style={{ ...primaryButton(true), width: '100%' }}>Check in</button>
           </div>
           <button onClick={onClose} style={{ ...linkButton, color: '#8b8d91', margin: '4px auto 24px' }}>Close this log</button>

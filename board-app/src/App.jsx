@@ -1,6 +1,7 @@
 import { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import { Camera, Plus, ChevronLeft, Check, Trash2, CircleDot, Loader2, Star, Pencil, CheckCircle2, Flame, RefreshCw, StarHalf, CalendarDays, Trophy, Zap, Search, X } from 'lucide-react';
-import { BOARD_OWNER, BOARD_TITLE, SETUP_NAME } from './lib/boardConfig';
+import { Camera, Plus, ChevronLeft, Check, Trash2, CircleDot, Loader2, Star, Pencil, CheckCircle2, Menu, RefreshCw, StarHalf, Trophy, Zap, Search, X } from 'lucide-react';
+import { BOARD_OWNER, BOARD_TITLE, INJURY_LOG } from './lib/boardConfig';
+import { applyColours, loadColours, resetColours, saveColours } from './lib/colours';
 import { getOrCreateBoard, listProblems, uploadBoardPhoto, uploadProblemMask, createProblem, deleteProblem, updateProblem, setProblemGrade, restoreProblem, listTicks, listBoardTicks, listBoardVotes, listBoardProjectSessions, addProjectSession, removeProjectSession, saveVote, createTick, deleteTick, listClimbers, createClimber, listWarmupSessions, saveWarmup, saveVolumes, createWarmupSession, deleteWarmupSession, uploadMaskFile, moveProblem, saveAlignments, listHolds, addHold, deleteHold, listPhotoProblems } from './lib/board';
 import { outlinesForSavedHolds, splitOutline } from './lib/holdMap';
 import { maskToOutline } from './lib/outline';
@@ -45,6 +46,9 @@ import InjuryPage from './tweaks/InjuryPage';
 import InjuryForm from './tweaks/InjuryForm';
 import CheckinSheet from './tweaks/CheckinSheet';
 import { useTweaks } from './tweaks/useTweaks';
+import MainMenu from './menu/MainMenu';
+import ClimberSheet from './menu/ClimberSheet';
+import SettingsScreen from './settings/SettingsScreen';
 import { useLongPress } from './tweaks/useLongPress';
 import { todayISO } from './lib/warmup';
 import { localDate } from './lib/dates';
@@ -101,9 +105,9 @@ const fontImport = `
 // The problem page's grade badge: orange, or grey and dashed when it only
 // comes from votes. The same look whether or not it's a button.
 const detailGradeStyle = (problem) => ({
-  fontFamily: "'JetBrains Mono', monospace", background: '#232427',
-  border: `1px ${problem.gradeProvisional ? 'dashed' : 'solid'} #3a3b3e`,
-  color: problem.gradeProvisional ? '#8b8d91' : '#D9552B',
+  fontFamily: "'JetBrains Mono', monospace", background: 'var(--card)',
+  border: `1px ${problem.gradeProvisional ? 'dashed' : 'solid'} var(--line)`,
+  color: problem.gradeProvisional ? '#8b8d91' : 'var(--accent)',
   fontSize: 14, fontWeight: 700, padding: '5px 12px', borderRadius: 6,
 });
 
@@ -114,22 +118,16 @@ function StarRating({ rating }) {
       {[1, 2, 3, 4, 5].map((n) => (
         n - 0.5 === rating ? (
           <span key={n} style={{ position: 'relative', display: 'inline-flex' }}>
-            <Star size={14} fill="none" color="#3a3b3e" />
-            <StarHalf size={14} fill="#D9552B" color="#D9552B" style={{ position: 'absolute', left: 0, top: 0 }} />
+            <Star size={14} fill="none" color="var(--line)" />
+            <StarHalf size={14} fill="var(--accent)" color="var(--accent)" style={{ position: 'absolute', left: 0, top: 0 }} />
           </span>
         ) : (
-          <Star key={n} size={14} fill={n <= rating ? '#D9552B' : 'none'} color={n <= rating ? '#D9552B' : '#3a3b3e'} />
+          <Star key={n} size={14} fill={n <= rating ? 'var(--accent)' : 'none'} color={n <= rating ? 'var(--accent)' : 'var(--line)'} />
         )
       ))}
     </div>
   );
 }
-
-// The logbook and board stats buttons beside the climber pill.
-const iconButton = {
-  display: 'flex', alignItems: 'center', background: 'none', border: '1px solid #3a3b3e',
-  color: '#c7c8cb', borderRadius: 20, padding: '5px 8px', cursor: 'pointer',
-};
 
 function formatSendDate(dateStr) {
   return new Date(`${dateStr}T00:00:00`).toLocaleDateString('en-GB', {
@@ -155,45 +153,19 @@ function Field({ label, children }) {
   );
 }
 
-// Opens under the whole toolbar rather than under the pill, so the row keeps
-// its shape and stays centred while it's open.
-function ClimberPanel({ climbers, newName, onNewNameChange, onAdd, onSelect, adding }) {
-  return (
-    <div style={{ marginBottom: 12, background: '#232427', border: '1px solid #2A2B2E', borderRadius: 10, padding: 10 }}>
-      {climbers.map((c) => (
-        <button key={c.id} onClick={() => onSelect(c.id)} style={{
-          display: 'block', width: '100%', textAlign: 'left', background: 'none', border: 'none',
-          color: '#EDEAE3', padding: '6px 4px', fontSize: 13.5, cursor: 'pointer',
-        }}>{c.name}</button>
-      ))}
-      <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
-        <input
-          aria-label="New climber name"
-          value={newName}
-          onChange={(e) => onNewNameChange(e.target.value)}
-          placeholder="Add a climber"
-          style={{ ...inputStyle, marginTop: 0, flex: 1 }}
-        />
-        <button onClick={onAdd} disabled={adding || !newName.trim()} style={{
-          background: '#5C8A66', border: 'none', color: '#17181A', borderRadius: 8,
-          padding: '0 14px', fontWeight: 700, fontSize: 13, cursor: 'pointer',
-        }}>Add</button>
-      </div>
-    </div>
-  );
-}
-
 export default function App() {
   const [board, setBoard] = useState(null);
   const [problems, setProblems] = useState([]);
   const [loading, setLoading] = useState(true);
   const tweaks = useTweaks();
+  const [colours, setColours] = useState(loadColours);
+  useLayoutEffect(() => applyColours(colours), [colours]);
   const [unlocking, setUnlocking] = useState(false);
   // The injury the injury page (and its edit form) shows.
   const [injuryId, setInjuryId] = useState(null);
   // The open check-in sheet: { injuryId, editing: the check-in tapped, or null }.
   const [checkinSheet, setCheckinSheet] = useState(null);
-  const [view, setView] = useState('list'); // list | new | edit-details | detail | tweaks | injury | injury-new | injury-edit | volumes | ...
+  const [view, setView] = useState('list'); // list | new | edit-details | detail | settings | tweaks (the injury log) | injury | injury-new | injury-edit | volumes | ...
   // Where Back on a problem goes -- the list, or the logbook it was opened from.
   const [backTo, setBackTo] = useState('list');
   // Logbook days stay open, and the tab stays picked, while you look at one
@@ -237,7 +209,7 @@ export default function App() {
   // While marking a volume face in setup, photo taps add its corners (or its pin).
   const [marking, setMarking] = useState(null);
   const [savingVolumes, setSavingVolumes] = useState(false);
-  // Moving problems onto a new board photo (Tweaks): the old photo being moved
+  // Moving problems onto a new board photo (board setup): the old photo being moved
   // from, where the check is up to, the problem being saved, and its error.
   const [moveFrom, setMoveFrom] = useState(null);
   const [moveIndex, setMoveIndex] = useState(0);
@@ -276,11 +248,17 @@ export default function App() {
 
   const [climbers, setClimbers] = useState([]);
   const [currentClimberId, setCurrentClimberId] = useState(null);
-  const [showClimberPanel, setShowClimberPanel] = useState(false);
+  const [pickingClimber, setPickingClimber] = useState(false);
+  const [climberError, setClimberError] = useState('');
+  // Where the open burger menu hangs from (its button's bottom edge), or null.
+  const [menuTop, setMenuTop] = useState(null);
   const [newClimberName, setNewClimberName] = useState('');
   const [addingClimber, setAddingClimber] = useState(false);
 
   const imgWrapRef = useRef(null);
+  // Each photo's shape once it has loaded, by url, so its space is kept while
+  // it's drawn again and the page doesn't grow under you on the way back.
+  const [photoShapes, setPhotoShapes] = useState({});
   // The whole page, which the iOS edge swipe slides with your finger.
   const pageRef = useRef(null);
   // Where the list, logbook or stats were scrolled to when you headed off
@@ -517,7 +495,7 @@ export default function App() {
     return () => document.removeEventListener('visibilitychange', onVisibilityChange);
   }, [view]);
 
-  const { pull, refreshing } = usePullToRefresh(view === 'list' && !loading, refreshList);
+  const { pull, refreshing } = usePullToRefresh(view === 'list' && !loading && menuTop === null && !pickingClimber, refreshList);
 
   const handlePhotoUpload = async (e) => {
     const file = e.target.files?.[0];
@@ -541,23 +519,28 @@ export default function App() {
   const handleSelectClimber = (id) => {
     setCurrentClimberId(id);
     setStoredClimberId(id);
-    setShowClimberPanel(false);
+    setPickingClimber(false);
+  };
+
+  const pickClimber = () => {
+    setClimberError('');
+    setPickingClimber(true);
   };
 
   const handleAddClimber = async () => {
     if (!newClimberName.trim()) return;
     setAddingClimber(true);
-    setError('');
+    setClimberError('');
     try {
       const created = await createClimber(newClimberName);
       setClimbers((prev) => [...prev, created].sort((a, b) => a.name.localeCompare(b.name)));
       setCurrentClimberId(created.id);
       setStoredClimberId(created.id);
       setNewClimberName('');
-      setShowClimberPanel(false);
+      setPickingClimber(false);
     } catch (err) {
       console.error(err);
-      setError('Could not add that climber — check your connection and try again.');
+      setClimberError('Could not add that climber — check your connection and try again.');
     }
     setAddingClimber(false);
   };
@@ -623,15 +606,17 @@ export default function App() {
     setView(next);
   };
 
-  const openTweaks = () => {
-    if (tweaks.status === 'signed-in') leaveFor('tweaks');
+  // Holding the title is a shortcut to what the password opens: the injury log,
+  // or the board setup in Settings on a board without one.
+  const behindPassword = INJURY_LOG ? 'tweaks' : 'settings';
+  const titlePress = useLongPress(() => {
+    if (tweaks.status === 'signed-in') leaveFor(behindPassword);
     else setUnlocking(true);
-  };
-  const titlePress = useLongPress(openTweaks);
+  });
 
-  // Back to the board once a new photo lands -- unless Rob has moved on from
-  // the hub while it was on its way. (Sign-out goes back straight away.)
-  const leaveHubForBoard = () => setView((v) => (v === 'tweaks' ? 'list' : v));
+  // Back to the board once a new photo lands -- unless you've moved on from
+  // Settings while it was on its way.
+  const leaveSettingsForBoard = () => setView((v) => (v === 'settings' ? 'list' : v));
 
   const showInjury = (id) => {
     setInjuryId(id);
@@ -887,7 +872,7 @@ export default function App() {
   const leaveCheck = () => {
     // Leaving once every problem's been checked again ends that check.
     if (checkAgain && moveList.every(doneIn(moveAlignment, checkAgain))) keepCheckAgain(null);
-    setView('tweaks');
+    setView('settings');
   };
 
   const openMoveProblems = () => {
@@ -1260,19 +1245,21 @@ export default function App() {
   const myVote = selected && currentClimber ? voteFor(boardVotes, selected.id, currentClimber.name) : null;
   const currentInjury = tweaks.injuries.find((i) => i.id === injuryId) || null;
   const sheetInjury = checkinSheet ? tweaks.injuries.find((i) => i.id === checkinSheet.injuryId) || null : null;
-  // The hub and the injury screens, none of which shows the board photo.
+  // The screens behind the password, none of which shows the board photo.
   const isTweaksView = view === 'tweaks' || view.startsWith('injury') || view.startsWith('move');
-  // A session that runs out while Rob is in Tweaks brings the password sheet back.
+  // A session that runs out on one of them brings the password sheet back.
   const sessionGone = isTweaksView && tweaks.status === 'signed-out';
   // Where the Back link goes from a screen (`fix`: moving a problem's holds).
-  const backTargetOf = (v, fix) => (v === 'tweaks' ? 'list'
-    : v === 'volumes' || v === 'injury' || v === 'injury-new' || v.startsWith('move') ? 'tweaks'
+  const backTargetOf = (v, fix) => (v === 'tweaks' || v === 'settings' ? 'list'
+    : v === 'volumes' || v.startsWith('move') ? 'settings'
+    : v === 'injury' || v === 'injury-new' ? 'tweaks'
     : v === 'new' && fix ? 'move-check'
     : v === 'injury-edit' && currentInjury ? 'injury'
     : v === 'detail' ? backTo
     : 'list');
   const backTarget = backTargetOf(view, fixing);
-  const backLabel = backTarget === 'tweaks' ? SETUP_NAME
+  const backLabel = backTarget === 'tweaks' ? 'Injury log'
+    : backTarget === 'settings' ? 'Settings'
     : backTarget === 'move-check' ? 'Move problems'
     : backTarget === 'injury' ? injuryTitle(currentInjury)
     : backTarget === 'logbook' ? 'Logbook'
@@ -1286,7 +1273,7 @@ export default function App() {
     setView(backTarget);
   };
   // Closing the password sheet: one that came back because the session ran
-  // out mid-Tweaks also leaves Tweaks, since it's locked again.
+  // out on a screen behind it also leaves that screen, since it's locked again.
   const closeUnlock = () => {
     setUnlocking(false);
     if (isTweaksView) {
@@ -1296,12 +1283,15 @@ export default function App() {
   };
   // The running warm-up has no Back link -- it ends with its own Discard or Finish.
   const canGoBack = view !== 'list' && view !== 'warmup-run';
-  const sheetOpen = !!sheetInjury || unlocking || sessionGone;
+  const menuOpen = menuTop !== null;
+  const sheetOpen = !!sheetInjury || unlocking || sessionGone || pickingClimber || menuOpen;
   // Android back closes an open sheet first, rather than leaving the screen
   // underneath with the sheet still up.
   const handleSystemBack = () => {
     if (sheetInjury) setCheckinSheet(null);
     else if (unlocking || sessionGone) closeUnlock();
+    else if (pickingClimber) setPickingClimber(false);
+    else if (menuOpen) setMenuTop(null);
     else if (canGoBack) goBack();
   };
   // How many backs it takes to reach the list from here -- an open sheet is one
@@ -1341,7 +1331,7 @@ export default function App() {
 
   if (loading) {
     return (
-      <div style={{ background: '#17181A', minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <div style={{ background: 'var(--bg)', minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <style>{fontImport}</style>
         <Loader2 className="animate-spin" color="#EDEAE3" size={28} />
       </div>
@@ -1349,7 +1339,7 @@ export default function App() {
   }
 
   return (
-    <div ref={pageRef} style={{ background: '#17181A', minHeight: '100vh', fontFamily: "'Inter', sans-serif", color: '#EDEAE3' }}>
+    <div ref={pageRef} style={{ background: 'var(--bg)', minHeight: '100vh', fontFamily: "'Inter', sans-serif", color: '#EDEAE3' }}>
       <style>{fontImport}</style>
 
       {sheetInjury && (
@@ -1373,9 +1363,10 @@ export default function App() {
             const ok = await tweaks.signIn(pw);
             if (ok) {
               setUnlocking(false);
-              if (!isTweaksView) leaveFor('tweaks');
-              // The hub reloads itself once signed in; an injury screen needs telling.
-              else if (view !== 'tweaks') tweaks.refresh();
+              // Unlocked from Settings, the setup tools appear right there.
+              if (!isTweaksView && view !== 'settings') leaveFor(behindPassword);
+              // The injury log reloads itself once signed in; an injury screen needs telling.
+              else if (view.startsWith('injury')) tweaks.refresh();
             }
             return ok;
           }}
@@ -1383,30 +1374,64 @@ export default function App() {
         />
       )}
 
-      <div style={{ padding: '20px 20px 14px', borderBottom: '1px solid #2A2B2E', position: 'sticky', top: 0, background: '#17181Aee', backdropFilter: 'blur(6px)', zIndex: 10 }}>
+      {menuOpen && (
+        <MainMenu
+          top={menuTop}
+          climberName={currentClimber?.name}
+          onClimber={pickClimber}
+          onWarmup={() => { setWarmupFocusId(null); leaveFor('warmup'); }}
+          onLogbook={() => leaveFor('logbook')}
+          onStats={() => leaveFor('stats')}
+          onInjuryLog={INJURY_LOG && tweaks.status === 'signed-in' ? () => leaveFor('tweaks') : null}
+          onSettings={() => leaveFor('settings')}
+          onClose={() => setMenuTop(null)}
+        />
+      )}
+
+      {pickingClimber && (
+        <ClimberSheet
+          climbers={climbers}
+          currentId={currentClimberId}
+          newName={newClimberName}
+          onNewNameChange={setNewClimberName}
+          onAdd={handleAddClimber}
+          onSelect={handleSelectClimber}
+          adding={addingClimber}
+          error={climberError}
+          onClose={() => setPickingClimber(false)}
+        />
+      )}
+
+      <div style={{ padding: '20px 20px 14px', borderBottom: '1px solid var(--line-soft)', position: 'sticky', top: 0, background: 'var(--bg-glass)', backdropFilter: 'blur(6px)', zIndex: 10 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           {view === 'list' ? (
             <h1 {...titlePress} style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 32, letterSpacing: 1.5, margin: 0, color: '#EDEAE3', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none' }}>{BOARD_TITLE}</h1>
           ) : view === 'warmup-run' ? (
             <h1 style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 32, letterSpacing: 1.5, margin: 0, color: '#EDEAE3' }}>WARM-UP</h1>
           ) : (
-            <button onClick={goBack} style={{ display: 'flex', alignItems: 'center', gap: 4, background: 'none', border: 'none', color: '#C08552', fontFamily: "'Inter'", fontWeight: 600, fontSize: 15, cursor: 'pointer', padding: 0 }}>
+            <button onClick={goBack} style={{ display: 'flex', alignItems: 'center', gap: 4, background: 'none', border: 'none', color: 'var(--link)', fontFamily: "'Inter'", fontWeight: 600, fontSize: 15, cursor: 'pointer', padding: 0 }}>
               <ChevronLeft size={18} /> {backLabel}
             </button>
           )}
           {view === 'list' && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <button onClick={() => { setWarmupFocusId(null); leaveFor('warmup'); }} aria-label="Warm-up" title="Warm-up" style={{
-              display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'transparent', color: '#EDEAE3',
-              border: '1px solid #3a3b3e', borderRadius: 8, width: 38, height: 38, padding: 0, cursor: 'pointer',
-            }}>
-              <Flame size={18} />
-            </button>
             <button onClick={startNewProblem} disabled={!board?.photo_url} style={{
-              display: 'flex', alignItems: 'center', gap: 6, background: board?.photo_url ? '#D9552B' : '#3a3b3e', color: '#17181A',
+              display: 'flex', alignItems: 'center', gap: 6, background: board?.photo_url ? 'var(--accent)' : 'var(--line)', color: '#17181A',
               border: 'none', borderRadius: 8, padding: '9px 14px', fontWeight: 700, fontSize: 14, cursor: board?.photo_url ? 'pointer' : 'not-allowed',
             }}>
               <Plus size={16} /> New problem
+            </button>
+            <button
+              onClick={(e) => setMenuTop(e.currentTarget.getBoundingClientRect().bottom)}
+              aria-label="Menu"
+              aria-haspopup="dialog"
+              aria-expanded={menuOpen}
+              style={{
+                display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'transparent', color: '#EDEAE3',
+                border: '1px solid var(--line)', borderRadius: 8, width: 38, height: 38, padding: 0, cursor: 'pointer', flexShrink: 0,
+              }}
+            >
+              <Menu size={20} />
             </button>
             </div>
           )}
@@ -1418,24 +1443,33 @@ export default function App() {
           {refreshing ? (
             <Loader2 size={18} className="animate-spin" color="#8b8d91" />
           ) : (
-            <RefreshCw size={18} color={pull >= PULL_THRESHOLD ? '#C08552' : '#8b8d91'} style={{ transform: `rotate(${pull * 4}deg)` }} />
+            <RefreshCw size={18} color={pull >= PULL_THRESHOLD ? 'var(--link)' : '#8b8d91'} style={{ transform: `rotate(${pull * 4}deg)` }} />
           )}
         </div>
       )}
 
       <div style={{ padding: 20, maxWidth: 640, margin: '0 auto' }}>
-        {view !== 'logbook' && view !== 'stats' && !isTweaksView && (
+        {view !== 'logbook' && view !== 'stats' && view !== 'settings' && !isTweaksView && (
         <div
           ref={imgWrapRef}
           onClick={handleImageClick}
           style={{
             position: 'relative', width: '100%', borderRadius: 14, overflow: 'hidden',
-            background: '#232427', border: '1px solid #2A2B2E',
+            background: 'var(--card)', border: '1px solid var(--line-soft)',
             cursor: view === 'new' || (view === 'volumes' && marking) ? 'crosshair' : 'default', minHeight: displayPhotoUrl ? undefined : 220,
           }}
         >
           {displayPhotoUrl ? (
-            <img src={displayPhotoUrl} alt="Climbing board" style={{ width: '100%', display: 'block' }} draggable={false} />
+            <img
+              src={displayPhotoUrl}
+              alt="Climbing board"
+              onLoad={(e) => {
+                const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
+                if (w && h) setPhotoShapes((prev) => (prev[displayPhotoUrl] ? prev : { ...prev, [displayPhotoUrl]: `${w} / ${h}` }));
+              }}
+              style={{ width: '100%', display: 'block', aspectRatio: photoShapes[displayPhotoUrl] }}
+              draggable={false}
+            />
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: 220, gap: 10, color: '#6d6f73' }}>
               <Camera size={30} />
@@ -1466,7 +1500,7 @@ export default function App() {
             <div style={{
               position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)',
               display: 'flex', alignItems: 'center', gap: 8, background: '#17181Ae6', color: '#EDEAE3',
-              padding: '10px 16px', borderRadius: 10, border: '1px solid #3a3b3e', fontSize: 13.5,
+              padding: '10px 16px', borderRadius: 10, border: '1px solid var(--line)', fontSize: 13.5,
               fontWeight: 600, pointerEvents: 'none', textAlign: 'center',
             }}>
               <Loader2 size={15} className="animate-spin" /> Preparing highlight mode…
@@ -1479,7 +1513,7 @@ export default function App() {
           <div style={{ marginTop: 12, display: 'flex', gap: 8 }}>
             <label style={{
               flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-              border: '1px dashed #3a3b3e', borderRadius: 10, padding: '10px 14px', fontSize: 13.5,
+              border: '1px dashed var(--line)', borderRadius: 10, padding: '10px 14px', fontSize: 13.5,
               color: '#a9abaf', cursor: 'pointer',
             }}>
               {uploading ? <Loader2 size={15} className="animate-spin" /> : <Camera size={15} />}
@@ -1492,11 +1526,11 @@ export default function App() {
         {view === 'list' && deletedProblem && (
           <div style={{
             marginTop: 12, display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-            background: '#232427', border: '1px solid #3a3b3e', borderRadius: 10, padding: '10px 14px',
+            background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 10, padding: '10px 14px',
           }}>
             <span style={{ fontSize: 13.5, color: '#c7c8cb' }}>Problem deleted</span>
             <button onClick={handleUndoDelete} style={{
-              background: 'none', border: 'none', color: '#C08552', fontWeight: 700, fontSize: 13.5, cursor: 'pointer',
+              background: 'none', border: 'none', color: 'var(--link)', fontWeight: 700, fontSize: 13.5, cursor: 'pointer',
             }}>Undo</button>
           </div>
         )}
@@ -1520,7 +1554,7 @@ export default function App() {
                     onContextMenu={(e) => e.preventDefault()}
                     style={{
                       width: '100%', marginTop: -6, marginBottom: 14, padding: '10px 0', borderRadius: 8,
-                      background: peekOld ? '#3a3b3e' : 'transparent', color: '#EDEAE3', border: '1px solid #3a3b3e',
+                      background: peekOld ? 'var(--line)' : 'transparent', color: '#EDEAE3', border: '1px solid var(--line)',
                       fontSize: 13.5, fontWeight: 700, cursor: 'pointer', touchAction: 'none',
                       userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none',
                     }}
@@ -1579,60 +1613,19 @@ export default function App() {
 
         {view === 'list' && (
           <div style={{ marginTop: 22 }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                {problems.length > 0 && (
-                  <>
-                    <select aria-label="Sort problems" value={sort} onChange={(e) => setSort(e.target.value)} style={{ ...inputStyle, marginTop: 0, marginBottom: 0, width: 'auto' }}>
-                      {SORTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-                    </select>
-                    <button type="button" aria-pressed={unsentOnly} onClick={() => setUnsentOnly((prev) => !prev)} style={{
-                      background: unsentOnly ? '#D9552B' : 'transparent',
-                      border: `1px solid ${unsentOnly ? '#D9552B' : '#3a3b3e'}`,
-                      color: unsentOnly ? '#fff' : '#b8babd',
-                      borderRadius: 999, padding: '7px 12px', fontSize: 13, fontWeight: 600, cursor: 'pointer',
-                    }}>Unsent</button>
-                  </>
-                )}
+            {problems.length > 0 && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+                <select aria-label="Sort problems" value={sort} onChange={(e) => setSort(e.target.value)} style={{ ...inputStyle, marginTop: 0, marginBottom: 0, width: 'auto' }}>
+                  {SORTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+                </select>
+                <button type="button" aria-pressed={unsentOnly} onClick={() => setUnsentOnly((prev) => !prev)} style={{
+                  background: unsentOnly ? 'var(--accent)' : 'transparent',
+                  border: `1px solid ${unsentOnly ? 'var(--accent)' : 'var(--line)'}`,
+                  color: unsentOnly ? '#17181A' : '#b8babd',
+                  borderRadius: 999, padding: '7px 12px', fontSize: 13, fontWeight: 600, cursor: 'pointer',
+                }}>Unsent</button>
               </div>
-              {/* Beside the climber, not in the header -- a third header button
-                  wraps the title on phones narrower than ~390px. Slim buttons
-                  and a name-only pill keep the row on one line at 360px. The group
-                  takes the rest of the row and the pill gives way with … before
-                  the row would wrap; only below ~330px does it drop a line.
-                  "Who's climbing?" never gives way, so with nobody picked the
-                  group is just its own width: when it doesn't fit it drops under
-                  the filters and starts on the left, rather than stretching
-                  across and sitting off to the right. */}
-              <div style={{
-                display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 6,
-                ...(currentClimber
-                  ? { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 120 }
-                  : { flexGrow: 0, flexShrink: 0, flexBasis: 'auto' }),
-              }}>
-              <button onClick={() => leaveFor('logbook')} aria-label="Logbook" title="Logbook" style={iconButton}>
-                <CalendarDays size={14} />
-              </button>
-              <button onClick={() => leaveFor('stats')} aria-label="Board stats" title="Board stats" style={iconButton}>
-                <Trophy size={14} />
-              </button>
-              {/* Just the name, cut off with … if it's long, so the pill and
-                  both buttons fit on one line on a 360px phone. */}
-              <button
-                onClick={() => setShowClimberPanel((prev) => !prev)}
-                aria-label={currentClimber ? `Climbing as ${currentClimber.name}` : undefined}
-                style={{
-                  display: 'block', whiteSpace: 'nowrap', background: 'none', border: '1px solid #3a3b3e',
-                  color: '#c7c8cb', borderRadius: 20, padding: '5px 10px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer',
-                  // Only a name gives way; "Who's climbing?" is what you tap to
-                  // pick yourself, so it stays whole and the row wraps instead.
-                  ...(currentClimber && { minWidth: 0, maxWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis' }),
-                }}
-              >
-                {currentClimber ? currentClimber.name : "Who's climbing?"}
-              </button>
-              </div>
-            </div>
+            )}
             {/* Filters the list only, like sort and Unsent -- Your projects
                 below is a shortcut and stays whole. */}
             {problems.length > 0 && (
@@ -1669,16 +1662,6 @@ export default function App() {
                 )}
               </div>
             )}
-            {showClimberPanel && (
-              <ClimberPanel
-                climbers={climbers}
-                newName={newClimberName}
-                onNewNameChange={setNewClimberName}
-                onAdd={handleAddClimber}
-                onSelect={handleSelectClimber}
-                adding={addingClimber}
-              />
-            )}
             {/* Ignores the sort and Unsent: a shortcut, not a filter. */}
             {currentClimber && (
               <YourProjects
@@ -1710,7 +1693,7 @@ export default function App() {
             )}
             {visibleProblems.map((p) => (
               <button key={p.id} onClick={() => openProblem(p.id, 'list')} style={{
-                width: '100%', textAlign: 'left', background: '#232427', border: '1px solid #2A2B2E',
+                width: '100%', textAlign: 'left', background: 'var(--card)', border: '1px solid var(--line-soft)',
                 borderRadius: 12, padding: '14px 16px', marginBottom: 10, cursor: 'pointer', color: '#EDEAE3',
                 display: 'flex', justifyContent: 'space-between', alignItems: 'center',
               }}>
@@ -1727,7 +1710,7 @@ export default function App() {
                   </div>
                 </div>
                 {gradeOf(p) && (
-                  <span style={{ fontFamily: "'JetBrains Mono', monospace", background: '#17181A', border: `1px ${p.gradeProvisional ? 'dashed' : 'solid'} #3a3b3e`, color: p.gradeProvisional ? '#8b8d91' : '#D9552B', fontSize: 13, fontWeight: 700, padding: '4px 10px', borderRadius: 6 }}>{gradeLabel(p)}</span>
+                  <span style={{ fontFamily: "'JetBrains Mono', monospace", background: 'var(--bg)', border: `1px ${p.gradeProvisional ? 'dashed' : 'solid'} var(--line)`, color: p.gradeProvisional ? '#8b8d91' : 'var(--accent)', fontSize: 13, fontWeight: 700, padding: '4px 10px', borderRadius: 6 }}>{gradeLabel(p)}</span>
                 )}
               </button>
             ))}
@@ -1746,7 +1729,7 @@ export default function App() {
                   </p>
                 )}
               </div>
-              {/* Signed in to Tweaks, Rob can tap a grey grade to make it real. */}
+              {/* Signed in, you can tap a grey grade to make it real. */}
               {tweaks.status === 'signed-in' && selected.gradeProvisional ? (
                 <button type="button" aria-label={`Set grade to ${gradeOf(selected)}`} disabled={savingGrade} onClick={() => confirmGrade(selected)} style={{ ...detailGradeStyle(selected), cursor: savingGrade ? 'default' : 'pointer', opacity: savingGrade ? 0.5 : 1 }}>{gradeLabel(selected)}</button>
               ) : gradeOf(selected) && (
@@ -1814,8 +1797,8 @@ export default function App() {
               {!currentClimber ? (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                   <span style={{ fontSize: 13, color: '#8b8d91' }}>Select who you are to log a send</span>
-                  <button onClick={() => { scrollSpotsRef.current.list = 0; setView('list'); setShowClimberPanel(true); }} style={{
-                    display: 'flex', alignItems: 'center', gap: 6, background: 'none', border: '1px solid #3a3b3e',
+                  <button onClick={pickClimber} style={{
+                    display: 'flex', alignItems: 'center', gap: 6, background: 'none', border: '1px solid var(--line)',
                     color: '#8b8d91', borderRadius: 8, padding: '8px 12px', fontSize: 13, cursor: 'pointer',
                   }}>Pick a climber</button>
                 </div>
@@ -1832,7 +1815,7 @@ export default function App() {
                         />
                       )}
                       <button onClick={startLogTick} style={{
-                        display: 'flex', alignItems: 'center', gap: 6, background: 'none', border: '1px solid #3a3b3e',
+                        display: 'flex', alignItems: 'center', gap: 6, background: 'none', border: '1px solid var(--line)',
                         color: '#8b8d91', borderRadius: 8, padding: '8px 12px', fontSize: 13, cursor: 'pointer',
                       }}><Plus size={14} /> Log a send</button>
                     </div>
@@ -1844,7 +1827,7 @@ export default function App() {
                   </>
                 );
               })() : (
-                <div style={{ background: '#232427', border: '1px solid #2A2B2E', borderRadius: 10, padding: 12 }}>
+                <div style={{ background: 'var(--card)', border: '1px solid var(--line-soft)', borderRadius: 10, padding: 12 }}>
                   <Field label="Date">
                     {/* iOS draws a date input natively unless appearance is none, and
                         native forces box-sizing: content-box -- so width: 100% plus the
@@ -1874,7 +1857,7 @@ export default function App() {
                       {loggingTick ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />} Save entry
                     </button>
                     <button onClick={() => setShowLogForm(false)} style={{
-                      background: 'none', border: '1px solid #3a3b3e', color: '#8b8d91',
+                      background: 'none', border: '1px solid var(--line)', color: '#8b8d91',
                       borderRadius: 8, padding: '8px 12px', fontSize: 13, cursor: 'pointer',
                     }}>Cancel</button>
                   </div>
@@ -1898,7 +1881,7 @@ export default function App() {
                     {ticks.map((t) => (
                       <div key={t.id} style={{
                         display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8,
-                        background: '#1d1e20', border: '1px solid #2A2B2E', borderRadius: 8, padding: '8px 10px',
+                        background: 'var(--sheet)', border: '1px solid var(--line-soft)', borderRadius: 8, padding: '8px 10px',
                       }}>
                         <div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -1938,26 +1921,26 @@ export default function App() {
               {confirmingDelete ? (
                 <>
                   <button onClick={() => handleDelete(selected.id)} style={{
-                    display: 'flex', alignItems: 'center', gap: 6, background: '#D9552B', border: 'none',
+                    display: 'flex', alignItems: 'center', gap: 6, background: 'var(--accent)', border: 'none',
                     color: '#17181A', borderRadius: 8, padding: '8px 12px', fontSize: 13, fontWeight: 700, cursor: 'pointer',
                   }}><Trash2 size={14} /> Yes, delete</button>
                   <button onClick={() => setConfirmingDelete(false)} style={{
-                    background: 'none', border: '1px solid #3a3b3e', color: '#8b8d91',
+                    background: 'none', border: '1px solid var(--line)', color: '#8b8d91',
                     borderRadius: 8, padding: '8px 12px', fontSize: 13, cursor: 'pointer',
                   }}>Cancel</button>
                 </>
               ) : (
                 <>
                   <button onClick={() => startEditProblem(selected, 'holds')} style={{
-                    display: 'flex', alignItems: 'center', gap: 6, background: 'none', border: '1px solid #3a3b3e',
+                    display: 'flex', alignItems: 'center', gap: 6, background: 'none', border: '1px solid var(--line)',
                     color: '#8b8d91', borderRadius: 8, padding: '8px 12px', fontSize: 13, cursor: 'pointer',
                   }}><CircleDot size={14} /> Edit holds</button>
                   <button onClick={() => startEditProblem(selected, 'details')} style={{
-                    display: 'flex', alignItems: 'center', gap: 6, background: 'none', border: '1px solid #3a3b3e',
+                    display: 'flex', alignItems: 'center', gap: 6, background: 'none', border: '1px solid var(--line)',
                     color: '#8b8d91', borderRadius: 8, padding: '8px 12px', fontSize: 13, cursor: 'pointer',
                   }}><Pencil size={14} /> Edit details</button>
                   <button onClick={() => setConfirmingDelete(true)} style={{
-                    display: 'flex', alignItems: 'center', gap: 6, background: 'none', border: '1px solid #3a3b3e',
+                    display: 'flex', alignItems: 'center', gap: 6, background: 'none', border: '1px solid var(--line)',
                     color: '#8b8d91', borderRadius: 8, padding: '8px 12px', fontSize: 13, cursor: 'pointer',
                   }}><Trash2 size={14} /> Delete problem</button>
                 </>
@@ -1978,7 +1961,7 @@ export default function App() {
             openDays={openLogbookDays}
             onToggleDay={toggleLogbookDay}
             onOpenProblem={(problemId) => openProblem(problemId, 'logbook')}
-            onPickClimber={() => { scrollSpotsRef.current.list = 0; setView('list'); setShowClimberPanel(true); }}
+            onPickClimber={pickClimber}
           />
         )}
 
@@ -2036,6 +2019,29 @@ export default function App() {
           />
         )}
 
+        {view === 'settings' && (
+          <SettingsScreen
+            colours={colours}
+            onColours={(next) => { saveColours(next); setColours(next); }}
+            onResetColours={() => setColours(resetColours())}
+            unlocked={tweaks.status === 'signed-in'}
+            onUnlock={() => setUnlocking(true)}
+            hasPhoto={!!board?.photo_url}
+            uploading={uploading}
+            onPhotoUpload={async (e) => {
+              if (!(await handlePhotoUpload(e))) return;
+              // The new photo sits at the top of the board.
+              scrollSpotsRef.current.list = 0;
+              leaveSettingsForBoard();
+            }}
+            onVolumes={() => { setMarking(null); leaveFor('volumes'); }}
+            moveCount={moveCount}
+            hasMoved={hasMoved}
+            onMoveProblems={openMoveProblems}
+            onSignOut={tweaks.signOut}
+          />
+        )}
+
         {view === 'tweaks' && (
           <TweaksHub
             injuries={tweaks.injuries}
@@ -2046,19 +2052,6 @@ export default function App() {
             onOpenInjury={(id) => { setInjuryId(id); leaveFor('injury'); }}
             onCheckIn={(id) => openCheckin(id)}
             onNewInjury={() => leaveFor('injury-new')}
-            hasPhoto={!!board?.photo_url}
-            uploading={uploading}
-            onPhotoUpload={async (e) => {
-              if (!(await handlePhotoUpload(e))) return;
-              // The new photo sits at the top of the board.
-              scrollSpotsRef.current.list = 0;
-              leaveHubForBoard();
-            }}
-            onVolumes={() => { setMarking(null); leaveFor('volumes'); }}
-            moveCount={moveCount}
-            hasMoved={hasMoved}
-            onMoveProblems={openMoveProblems}
-            onSignOut={() => { tweaks.signOut(); setView('list'); }}
           />
         )}
 
@@ -2134,8 +2127,8 @@ export default function App() {
               const shot = /\/(\d{13})-/.exec(o.photoUrl)?.[1];
               return (
                 <button key={o.photoUrl} onClick={() => startMove(o.photoUrl)} style={{
-                  display: 'flex', alignItems: 'center', gap: 12, width: '100%', textAlign: 'left', background: '#232427',
-                  border: '1px solid #2A2B2E', borderRadius: 12, padding: 8, marginBottom: 8, color: '#EDEAE3', cursor: 'pointer',
+                  display: 'flex', alignItems: 'center', gap: 12, width: '100%', textAlign: 'left', background: 'var(--card)',
+                  border: '1px solid var(--line-soft)', borderRadius: 12, padding: 8, marginBottom: 8, color: '#EDEAE3', cursor: 'pointer',
                 }}>
                   <img src={o.photoUrl} alt="" style={{ width: 96, borderRadius: 8, display: 'block' }} />
                   <span style={{ fontSize: 14 }}>

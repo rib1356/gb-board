@@ -7,13 +7,13 @@ import { injuryTitle, sheetDateLabel, shortDate, painValue, ACTIVITIES } from '.
 import { inputStyle, primaryButton, linkButton, sectionHeading } from '../ui';
 
 const SAVE_ERROR = "Couldn't save — check your connection and try again.";
-const ACCENT = '#D9552B';
+const ACCENT = 'var(--accent)';
 const MIN_NOTE_ROWS = 4;
 
 const heading = { ...sectionHeading, display: 'block', margin: '18px 0 6px' };
 const quietButton = { background: 'none', border: 'none', color: '#8b8d91', fontSize: 13.5, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer', padding: '6px 0' };
 const chip = (on) => ({
-  background: on ? '#D9552B22' : 'transparent', border: `1px solid ${on ? ACCENT : '#3a3b3e'}`,
+  background: on ? 'var(--accent-soft)' : 'transparent', border: `1px solid ${on ? ACCENT : 'var(--line)'}`,
   color: on ? '#EDEAE3' : '#b8babd', borderRadius: 999, padding: '7px 12px',
   fontSize: 13, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer',
 });
@@ -172,14 +172,14 @@ export default function CheckinSheet({ injury, checkins, boardDays, today, editi
       <div style={{ maxHeight: 'calc(90dvh - 32px)', overflowY: 'auto', overscrollBehavior: 'contain' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 }}>
           <h2 style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 24, letterSpacing: 1, margin: 0, color: '#EDEAE3' }}>{injuryTitle(injury)}</h2>
-          <span style={{ position: 'relative', flexShrink: 0, padding: '12px 0 12px 12px', margin: '-6px 0', color: '#C08552', fontWeight: 600, fontSize: 13.5, whiteSpace: 'nowrap' }}>
+          <span style={{ position: 'relative', flexShrink: 0, padding: '12px 0 12px 12px', margin: '-6px 0', color: 'var(--link)', fontWeight: 600, fontSize: 13.5, whiteSpace: 'nowrap' }}>
             <span>{sheetDateLabel(draft.checked_on, today)}</span>
             <span aria-hidden="true"> ▾</span>
             <input type="date" aria-label="Check-in date" value={draft.checked_on} onChange={changeDate} onClick={openPicker} style={dateInput} />
           </span>
         </div>
         {existingOnDate && (
-          <p role="status" style={{ background: '#232427', border: '1px solid #2A2B2E', borderRadius: 8, padding: '8px 10px', margin: '10px 0 0', fontSize: 13, color: '#EDEAE3' }}>
+          <p role="status" style={{ background: 'var(--card)', border: '1px solid var(--line-soft)', borderRadius: 8, padding: '8px 10px', margin: '10px 0 0', fontSize: 13, color: '#EDEAE3' }}>
             {`There's already a check-in on ${shortDate(draft.checked_on, today)} — saving adds to it.`}
           </p>
         )}
@@ -220,7 +220,7 @@ export default function CheckinSheet({ injury, checkins, boardDays, today, editi
           style={{ ...inputStyle, marginTop: 0, display: 'block', fontSize: 16, lineHeight: 1.45, whiteSpace: 'pre-wrap', resize: 'none' }}
         />
 
-        {error && <p role="alert" style={{ color: ACCENT, fontSize: 13, margin: '10px 0 0' }}>{error}</p>}
+        {error && <p role="alert" style={{ color: '#D9552B', fontSize: 13, margin: '10px 0 0' }}>{error}</p>}
         <button type="button" onClick={save} disabled={!canSave} style={{ ...primaryButton(canSave), width: '100%', marginTop: 14 }}>Save check-in</button>
 
         {(touched || editingId) && (

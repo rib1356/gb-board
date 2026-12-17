@@ -29,7 +29,7 @@ function Day({ day, open, onToggle, onOpenProblem, sessionsToSend }) {
   const summary = [count(day.problems.length, 'problem'), fresh > 0 && `${fresh} new`].filter(Boolean).join(' · ');
 
   return (
-    <section style={{ background: '#232427', border: '1px solid #2A2B2E', borderRadius: 12, marginBottom: 8, overflow: 'hidden' }}>
+    <section style={{ background: 'var(--card)', border: '1px solid var(--line-soft)', borderRadius: 12, marginBottom: 8, overflow: 'hidden' }}>
       <button aria-expanded={open} onClick={onToggle} style={{
         width: '100%', display: 'flex', alignItems: 'center', gap: 10, background: 'none', border: 'none',
         color: '#EDEAE3', padding: '12px 14px', cursor: 'pointer', textAlign: 'left',
@@ -58,9 +58,9 @@ function Day({ day, open, onToggle, onOpenProblem, sessionsToSend }) {
             <li key={p.id}>
               <button onClick={() => onOpenProblem(p.id)} style={{
                 width: '100%', display: 'flex', alignItems: 'center', gap: 10, background: 'none', border: 'none',
-                borderTop: '1px solid #2A2B2E', color: '#EDEAE3', padding: '10px 8px', cursor: 'pointer', textAlign: 'left',
+                borderTop: '1px solid var(--line-soft)', color: '#EDEAE3', padding: '10px 8px', cursor: 'pointer', textAlign: 'left',
               }}>
-                <span style={{ width: 34, flexShrink: 0, fontFamily: mono, fontSize: 13, fontWeight: 700, color: p.gradeProvisional ? '#8b8d91' : '#D9552B' }}>{gradeLabel(p)}</span>
+                <span style={{ width: 34, flexShrink: 0, fontFamily: mono, fontSize: 13, fontWeight: 700, color: p.gradeProvisional ? '#8b8d91' : 'var(--accent)' }}>{gradeLabel(p)}</span>
                 <span style={{ flex: 1, fontSize: 14 }}>{p.name}</span>
                 {p.firstSend && <span style={{ ...badge, background: '#5C8A66', color: '#17181A' }}>New</span>}
                 {p.firstSend && sessionsToSend.has(p.id) && (
@@ -101,12 +101,12 @@ const TABS = [['sessions', 'Sessions'], ['progress', 'Progress']];
 function Tabs({ tab, onChange }) {
   return (
     <div role="tablist" aria-label="Logbook view" style={{
-      display: 'flex', gap: 4, background: '#232427', border: '1px solid #2A2B2E', borderRadius: 999, padding: 3, marginBottom: 14,
+      display: 'flex', gap: 4, background: 'var(--card)', border: '1px solid var(--line-soft)', borderRadius: 999, padding: 3, marginBottom: 14,
     }}>
       {TABS.map(([value, label]) => (
         <button key={value} role="tab" aria-selected={tab === value} onClick={() => onChange(value)} style={{
           flex: 1, border: 'none', borderRadius: 999, padding: '6px 0', fontSize: 13, fontWeight: 600, cursor: 'pointer',
-          fontFamily: "'Inter'", background: tab === value ? '#D9552B' : 'transparent', color: tab === value ? '#17181A' : '#8b8d91',
+          fontFamily: "'Inter'", background: tab === value ? 'var(--accent)' : 'transparent', color: tab === value ? '#17181A' : '#8b8d91',
         }}>{label}</button>
       ))}
     </div>
@@ -119,7 +119,7 @@ export default function LogbookScreen({ problems, ticks, climber, today, tab, on
       <div style={{ marginTop: 22, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, color: '#8b8d91' }}>
         <span style={{ fontSize: 13.5 }}>Select who you are to see your logbook</span>
         <button onClick={onPickClimber} style={{
-          background: 'none', border: '1px solid #3a3b3e', color: '#8b8d91',
+          background: 'none', border: '1px solid var(--line)', color: '#8b8d91',
           borderRadius: 8, padding: '8px 12px', fontSize: 13, cursor: 'pointer',
         }}>Pick a climber</button>
       </div>

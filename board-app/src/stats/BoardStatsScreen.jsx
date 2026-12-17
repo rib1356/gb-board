@@ -10,7 +10,7 @@ import { formatShortDate, sectionHeading } from '../ui';
 
 const muted = '#8b8d91';
 const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const cellStyle = { padding: '8px 0', borderTop: '1px solid #2A2B2E', textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: '#c7c8cb' };
+const cellStyle = { padding: '8px 0', borderTop: '1px solid var(--line-soft)', textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: '#c7c8cb' };
 
 function Section({ title, note, children }) {
   return (
@@ -19,7 +19,7 @@ function Section({ title, note, children }) {
         <h3 style={{ ...sectionHeading, margin: 0 }}>{title}</h3>
         {note && <span style={{ fontSize: 11.5, color: muted, textAlign: 'right' }}>{note}</span>}
       </div>
-      <div style={{ background: '#232427', border: '1px solid #2A2B2E', borderRadius: 12, padding: '2px 12px' }}>{children}</div>
+      <div style={{ background: 'var(--card)', border: '1px solid var(--line-soft)', borderRadius: 12, padding: '2px 12px' }}>{children}</div>
     </section>
   );
 }
@@ -100,7 +100,7 @@ export default function BoardStatsScreen({
           {stats.fas.map((fa, i) => (
             <ProblemRow key={fa.id} problem={fa} first={i === 0} onOpen={onOpenProblem} meta={`${fa.climber} · ${formatShortDate(fa.date)}`} />
           ))}
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 14px', fontSize: 12.5, color: '#c7c8cb', padding: '9px 0 8px', borderTop: '1px solid #2A2B2E' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 14px', fontSize: 12.5, color: '#c7c8cb', padding: '9px 0 8px', borderTop: '1px solid var(--line-soft)' }}>
             <b style={{ color: '#EDEAE3' }}>Most FAs</b>
             {stats.tally.map((t) => <span key={t.name}>{t.name} <b style={{ color: '#EDEAE3' }}>{t.count}</b></span>)}
           </div>

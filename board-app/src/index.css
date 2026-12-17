@@ -1,3 +1,19 @@
+/* The original board's colours, until colours.js sets the ones you've picked. */
+:root {
+  --accent: #D9552B;
+  --accent-soft: #D9552B22;
+  --accent-band: #D9552B33;
+  --link: #C08552;
+  --bg: #17181A;
+  --bg-glass: #17181Aee;
+  --card: #232427;
+  --line: #3A3B3E;
+  --line-soft: #2A2B2E;
+  --sheet: #1E1F22;
+  --raised: #2B2C30;
+  --grid: #34353A;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -6,7 +22,7 @@ body {
   margin: 0;
   /* The app's own background, so Safari's status bar area and the overscroll
      bounce match it instead of showing white. */
-  background: #17181A;
+  background: var(--bg);
 }
 
 @keyframes spin {
