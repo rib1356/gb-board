@@ -1,6 +1,7 @@
 import { ArrowLeftRight, Camera, Loader2, Lock, Star, Triangle } from 'lucide-react';
 import { ACCENTS, BACKGROUNDS, BOARD_COLOURS } from '../lib/colours';
 import { gradeBadgeStyle, linkButton, sectionHeading } from '../ui';
+import BoardName from './BoardName';
 
 const setupButton = {
   display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
@@ -37,7 +38,7 @@ function Swatches({ label, options, value, columns, onPick, children }) {
 // Colours for anyone, kept on their own device, then the board's own setup
 // behind the password.
 export default function SettingsScreen({
-  colours, onColours, onResetColours, unlocked, onUnlock,
+  colours, onColours, onResetColours, unlocked, onUnlock, boardName, onRename,
   hasPhoto, uploading, onPhotoUpload, onVolumes, moveCount = 0, hasMoved = false, onMoveProblems, onSignOut,
 }) {
   const changed = colours.accent !== BOARD_COLOURS.accent || colours.background !== BOARD_COLOURS.background;
@@ -85,6 +86,7 @@ export default function SettingsScreen({
       <h2 style={{ ...sectionHeading, marginTop: 32 }}>Board setup</h2>
       {unlocked ? (
         <>
+          {boardName !== null && <BoardName name={boardName} onRename={onRename} />}
           <div style={{ display: 'flex', gap: 8 }}>
             <label style={{ ...setupButton, flex: 1 }}>
               {uploading ? <Loader2 size={15} className="animate-spin" /> : <Camera size={15} />}
@@ -117,7 +119,7 @@ export default function SettingsScreen({
           <button onClick={onUnlock} style={{ ...setupButton, width: '100%' }}>
             <Lock size={15} /> Unlock board setup
           </button>
-          <p style={note}>The board photo, volumes and moving problems. Needs the board password.</p>
+          <p style={note}>{"The board's name and photo, volumes and moving problems. Needs the board password."}</p>
         </>
       )}
     </div>

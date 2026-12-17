@@ -98,6 +98,17 @@ export async function moveProblem(id, { photo_url, holds, mask_url, moved_from }
   return data;
 }
 
+export async function saveBoardName(boardId, name) {
+  const { data, error } = await supabase
+    .from('boards')
+    .update({ name })
+    .eq('id', boardId)
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
+}
+
 // Volume sides moved by a line-up go in the same write, so a failure can't
 // leave the line-up saved but the sides still on the old photo.
 export async function saveAlignments(boardId, alignments, volumes = null) {

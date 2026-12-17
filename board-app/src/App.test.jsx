@@ -28,6 +28,7 @@ vi.mock('./lib/board', () => ({
   createClimber: vi.fn(),
   saveWarmup: vi.fn(),
   saveVolumes: vi.fn(),
+  saveBoardName: vi.fn(),
   listWarmupSessions: vi.fn(),
   createWarmupSession: vi.fn(),
   deleteWarmupSession: vi.fn(),
@@ -71,7 +72,7 @@ vi.mock('./lib/holdMap', async (importOriginal) => {
   return { ...real, mapSpots: vi.fn(real.mapSpots) };
 });
 
-import { getOrCreateBoard, listProblems, uploadBoardPhoto, uploadProblemMask, uploadMaskFile, moveProblem, saveAlignments, createProblem, deleteProblem, updateProblem, setProblemGrade, restoreProblem, listTicks, listBoardTicks, listBoardVotes, listBoardProjectSessions, addProjectSession, removeProjectSession, saveVote, createTick, deleteTick, listClimbers, createClimber, saveWarmup, saveVolumes, listWarmupSessions, createWarmupSession, deleteWarmupSession, listHolds, addHold, deleteHold, listPhotoProblems } from './lib/board';
+import { getOrCreateBoard, listProblems, uploadBoardPhoto, uploadProblemMask, uploadMaskFile, moveProblem, saveAlignments, createProblem, deleteProblem, updateProblem, setProblemGrade, restoreProblem, listTicks, listBoardTicks, listBoardVotes, listBoardProjectSessions, addProjectSession, removeProjectSession, saveVote, createTick, deleteTick, listClimbers, createClimber, saveWarmup, saveVolumes, saveBoardName, listWarmupSessions, createWarmupSession, deleteWarmupSession, listHolds, addHold, deleteHold, listPhotoProblems } from './lib/board';
 import { resizeFileToBlob } from './lib/image';
 import { warpMaskBlob } from './lib/warpImage';
 import { loadSegmenter, computeEmbedding, maskAtPoint, maskToDataUrl, compositeMaskBlob } from './lib/segment';
@@ -1656,6 +1657,28 @@ describe('App (settings)', () => {
     await user.click(screen.getByRole('button', { name: 'Board' }));
     await fromMenu(user, 'Injury log');
     expect(screen.getByText('INJURY LOG')).toBeInTheDocument();
+  });
+
+  it("shows the board's own name at the top, and in the browser tab", async () => {
+    getOrCreateBoard.mockResolvedValue({ ...BOARD, name: 'THE CAVE' });
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: 'THE CAVE' })).toBeInTheDocument();
+    expect(document.title).toBe('THE CAVE');
+  });
+
+  it('renames the board for everyone, once signed in', async () => {
+    getTweaksSession.mockResolvedValue({ user: { id: 'u1' } });
+    saveBoardName.mockImplementation(async (id, name) => ({ ...BOARD, name }));
+    const user = userEvent.setup();
+    render(<App />);
+    await openSettings(user);
+    await user.clear(await screen.findByLabelText('Board name'));
+    await user.type(screen.getByLabelText('Board name'), 'the cave{Enter}');
+    expect(saveBoardName).toHaveBeenCalledWith('b1', 'THE CAVE');
+    expect(await screen.findByText('Saved')).toBeInTheDocument();
+    expect(screen.getByLabelText('Board name')).toHaveValue('THE CAVE');
+    await user.click(screen.getByRole('button', { name: 'Board' }));
+    expect(await screen.findByRole('heading', { name: 'THE CAVE' })).toBeInTheDocument();
   });
 
   it('stays in Settings when the password sheet is closed', async () => {

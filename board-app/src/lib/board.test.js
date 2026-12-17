@@ -31,6 +31,7 @@ import {
   createClimber,
   saveWarmup,
   saveVolumes,
+  saveBoardName,
   listWarmupSessions,
   createWarmupSession,
   deleteWarmupSession,
@@ -538,6 +539,23 @@ describe('saveWarmup', () => {
   it('throws when the update fails', async () => {
     mocks.supabase.from.mockReturnValue(chain({ data: null, error: new Error('nope') }));
     await expect(saveWarmup('b1', [])).rejects.toThrow('nope');
+  });
+});
+
+describe('saveBoardName', () => {
+  it('writes the name to that board and returns it updated', async () => {
+    const updated = { id: 'b1', name: 'THE CAVE' };
+    const c = chain({ data: updated, error: null });
+    mocks.supabase.from.mockReturnValue(c);
+    expect(await saveBoardName('b1', 'THE CAVE')).toEqual(updated);
+    expect(mocks.supabase.from).toHaveBeenCalledWith('boards');
+    expect(c.update).toHaveBeenCalledWith({ name: 'THE CAVE' });
+    expect(c.eq).toHaveBeenCalledWith('id', 'b1');
+  });
+
+  it("throws when it doesn't save", async () => {
+    mocks.supabase.from.mockReturnValue(chain({ data: null, error: new Error('offline') }));
+    await expect(saveBoardName('b1', 'THE CAVE')).rejects.toThrow('offline');
   });
 });
 
