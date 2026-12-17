@@ -10,7 +10,7 @@ unreadable), or a set list kept on each device. Rob picked the list, saved
 locally, so there's no database change.
 
 **Settings** opens from the menu, for anyone.
-- **Main colour** (12) and **background** (8, all dark), with a small sample
+- **Main colour** (15) and **background** (10, all dark), with a small sample
   above them. A tap changes the app straight away. Kept in `localStorage`.
 - "Back to the board's colours" shows once you've changed something. The board's
   own come from `VITE_BOARD_COLOUR` and `VITE_BOARD_BACKGROUND`, so whoever

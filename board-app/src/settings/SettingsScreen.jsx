@@ -59,7 +59,7 @@ export default function SettingsScreen({
         <span style={{ background: 'var(--accent)', color: '#17181A', borderRadius: 8, padding: '8px 12px', fontSize: 13, fontWeight: 700 }}>Button</span>
       </div>
 
-      <Swatches label="Main colour" options={ACCENTS} value={colours.accent} columns={6} onPick={(accent) => onColours({ ...colours, accent })}>
+      <Swatches label="Main colour" options={ACCENTS} value={colours.accent} columns={5} onPick={(accent) => onColours({ ...colours, accent })}>
         {(o, picked) => (
           <span style={{
             width: 34, height: 34, borderRadius: '50%', background: o.hex,
@@ -67,7 +67,7 @@ export default function SettingsScreen({
           }} />
         )}
       </Swatches>
-      <Swatches label="Background" options={BACKGROUNDS} value={colours.background} columns={4} onPick={(background) => onColours({ ...colours, background })}>
+      <Swatches label="Background" options={BACKGROUNDS} value={colours.background} columns={5} onPick={(background) => onColours({ ...colours, background })}>
         {(o, picked) => (
           <span style={{
             display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: 42, borderRadius: 10,

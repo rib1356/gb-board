@@ -37,8 +37,8 @@ nothing but the code. A push to `main` updates every board's site.
    | `VITE_BOARD_TITLE` | the title at the top of the app, e.g. `THE CAVE` (about 9 letters fit on a phone) |
    | `VITE_BOARD_OWNER` | the owner's name, exactly as they'll add it as a climber |
    | `VITE_INJURY_LOG` | `off` to leave out the injury log; leave this one out to keep it |
-   | `VITE_BOARD_COLOUR` | the main colour it starts on: `orange`, `red`, `peach`, `yellow`, `lime`, `teal`, `ice`, `purple`, `magenta`, `pink`, `sand` or `chalk` |
-   | `VITE_BOARD_BACKGROUND` | the background it starts on: `charcoal`, `black`, `slate`, `navy`, `forest`, `cocoa`, `wine` or `plum` |
+   | `VITE_BOARD_COLOUR` | the main colour it starts on: `orange`, `red`, `peach`, `sand`, `yellow`, `lime`, `sage`, `emerald`, `mint`, `teal`, `ice`, `purple`, `magenta`, `pink` or `chalk` |
+   | `VITE_BOARD_BACKGROUND` | the background it starts on: `charcoal`, `black`, `slate`, `navy`, `pine`, `forest`, `moss`, `cocoa`, `wine` or `plum` |
 
 5. Deploy. If you change a variable later, redeploy for it to take effect.
 
