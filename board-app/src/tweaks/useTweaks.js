@@ -5,6 +5,7 @@ import {
   createCheckin, updateCheckin, deleteCheckin as removeCheckin,
 } from '../lib/tweaks';
 import { clearAllDrafts } from '../lib/checkinDrafts';
+import { INJURY_LOG } from '../lib/boardConfig';
 
 const LOAD_ERROR = "Couldn't load your tweaks — check your connection and try again.";
 
@@ -72,6 +73,7 @@ export function useTweaks() {
   }, [supersedeRefreshes]);
 
   const refresh = useCallback(async () => {
+    if (!INJURY_LOG) return;
     generation.current += 1;
     const mine = generation.current;
     setLoading(true);

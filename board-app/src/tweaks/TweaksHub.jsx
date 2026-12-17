@@ -1,4 +1,5 @@
 import { ArrowLeftRight, Camera, Loader2, Triangle } from 'lucide-react';
+import { INJURY_LOG, SETUP_NAME } from '../lib/boardConfig';
 import { checkinsFor } from '../lib/checkins';
 import { hubLists, injuryStart, injuryTitle, lastCheckinLine, monthYear, shortDate } from '../lib/injuries';
 import { linkButton, primaryButton, sectionHeading } from '../ui';
@@ -33,36 +34,40 @@ export default function TweaksHub({
 
   return (
     <div>
-      <h1 style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 28, letterSpacing: 1.5, margin: '0 0 16px', color: '#EDEAE3' }}>TWEAKS</h1>
+      <h1 style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 28, letterSpacing: 1.5, margin: '0 0 16px', color: '#EDEAE3' }}>{SETUP_NAME.toUpperCase()}</h1>
 
-      {loadError && <p role="alert" style={{ color: '#D9552B', fontSize: 13, margin: '0 0 12px' }}>{loadError}</p>}
+      {INJURY_LOG && (
+        <>
+          {loadError && <p role="alert" style={{ color: '#D9552B', fontSize: 13, margin: '0 0 12px' }}>{loadError}</p>}
 
-      {open.map((injury) => (
-        <div key={injury.id} style={card}>
-          <button onClick={() => onOpenInjury(injury.id)} style={cardOpener}>
-            <span style={{ display: 'block', fontWeight: 600, fontSize: 14.5 }}>{injuryTitle(injury)}</span>
-            <span style={{ display: 'block', color: '#8b8d91', fontSize: 12.5, margin: '2px 0 8px' }}>
-              {[injury.what, `open since ${shortDate(injuryStart(injury, checkins), today)}`].filter(Boolean).join(' · ')}
-            </span>
-            <span style={{ display: 'block', fontSize: 12.5 }}>{lastCheckinLine(checkinsFor(checkins, injury.id), today)}</span>
-          </button>
-          <button onClick={() => onCheckIn(injury.id)} style={{ ...primaryButton(true), width: '100%' }}>Check in</button>
-        </div>
-      ))}
-      {showEmpty && (
-        <p style={{ fontSize: 13.5, color: '#8b8d91', margin: 0 }}>Nothing tweaky. Long may it last.</p>
+          {open.map((injury) => (
+            <div key={injury.id} style={card}>
+              <button onClick={() => onOpenInjury(injury.id)} style={cardOpener}>
+                <span style={{ display: 'block', fontWeight: 600, fontSize: 14.5 }}>{injuryTitle(injury)}</span>
+                <span style={{ display: 'block', color: '#8b8d91', fontSize: 12.5, margin: '2px 0 8px' }}>
+                  {[injury.what, `open since ${shortDate(injuryStart(injury, checkins), today)}`].filter(Boolean).join(' · ')}
+                </span>
+                <span style={{ display: 'block', fontSize: 12.5 }}>{lastCheckinLine(checkinsFor(checkins, injury.id), today)}</span>
+              </button>
+              <button onClick={() => onCheckIn(injury.id)} style={{ ...primaryButton(true), width: '100%' }}>Check in</button>
+            </div>
+          ))}
+          {showEmpty && (
+            <p style={{ fontSize: 13.5, color: '#8b8d91', margin: 0 }}>Nothing tweaky. Long may it last.</p>
+          )}
+
+          <h2 style={{ ...sectionHeading, marginTop: 20 }}>Injury log</h2>
+          {closed.map((injury) => (
+            <button key={injury.id} onClick={() => onOpenInjury(injury.id)} style={logRow}>
+              <span>{titleAndWhat(injury)}</span>
+              <span style={{ color: '#8b8d91', flexShrink: 0 }}>{monthYear(injuryStart(injury, checkins))}</span>
+            </button>
+          ))}
+          <button onClick={onNewInjury} style={{ ...linkButton, fontSize: 13.5, margin: '10px 0 0' }}>+ New injury</button>
+
+          <h2 style={{ ...sectionHeading, marginTop: 24 }}>Board setup</h2>
+        </>
       )}
-
-      <h2 style={{ ...sectionHeading, marginTop: 20 }}>Injury log</h2>
-      {closed.map((injury) => (
-        <button key={injury.id} onClick={() => onOpenInjury(injury.id)} style={logRow}>
-          <span>{titleAndWhat(injury)}</span>
-          <span style={{ color: '#8b8d91', flexShrink: 0 }}>{monthYear(injuryStart(injury, checkins))}</span>
-        </button>
-      ))}
-      <button onClick={onNewInjury} style={{ ...linkButton, fontSize: 13.5, margin: '10px 0 0' }}>+ New injury</button>
-
-      <h2 style={{ ...sectionHeading, marginTop: 24 }}>Board setup</h2>
       <div style={{ display: 'flex', gap: 8 }}>
         <label style={{ ...setupButton, flex: 1 }}>
           {uploading ? <Loader2 size={15} className="animate-spin" /> : <Camera size={15} />}
