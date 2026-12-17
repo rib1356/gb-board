@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { isMovedBy, moveHold, onCurrentSide, nextToCheck } from '../lib/movePhoto';
 import { isPinned } from '../lib/volumes';
-import { SETUP_NAME } from '../lib/boardConfig';
 import { gradeLabel } from '../lib/problemList';
 import { ChalkRing, FaceShape, PinnedFace } from '../HoldOverlays';
 import { primaryButton, linkButton } from '../ui';
@@ -12,7 +11,7 @@ const HOLD_TO_COMPARE_MS = 250;
 const heading = { fontFamily: "'Bebas Neue', sans-serif", fontSize: 26, letterSpacing: 1, margin: '0 0 2px', color: '#EDEAE3' };
 const row = { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginTop: 14 };
 const fixButton = {
-  background: 'transparent', color: '#EDEAE3', border: '1px solid #3a3b3e', borderRadius: 10,
+  background: 'transparent', color: '#EDEAE3', border: '1px solid var(--line)', borderRadius: 10,
   padding: '11px 16px', fontWeight: 700, fontSize: 14, cursor: 'pointer',
 };
 const fill = { position: 'absolute', left: 0, top: 0, pointerEvents: 'none' };
@@ -89,12 +88,12 @@ export default function CheckScreen({
   return (
     <div>
       {allDone && (
-        <div style={{ background: '#232427', border: '1px solid #3a3b3e', borderRadius: 12, padding: '12px 14px', marginBottom: 14 }}>
+        <div style={{ background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 12, padding: '12px 14px', marginBottom: 14 }}>
           <p style={{ margin: '0 0 10px', fontSize: 14 }}>
             {again ? 'All checked again.' : <>All moved. The old photo isn&apos;t used any more.</>}
           </p>
           <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
-            <button onClick={() => onIndexChange(-1)} style={primaryButton(true)}>Back to {SETUP_NAME}</button>
+            <button onClick={() => onIndexChange(-1)} style={primaryButton(true)}>Back to Settings</button>
             {checkAgainButton}
           </div>
         </div>
@@ -112,7 +111,7 @@ export default function CheckScreen({
         onPointerLeave={endHold}
         onContextMenu={(e) => e.preventDefault()}
         style={{
-          position: 'relative', borderRadius: 14, overflow: 'hidden', border: '1px solid #2A2B2E',
+          position: 'relative', borderRadius: 14, overflow: 'hidden', border: '1px solid var(--line-soft)',
           userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none',
         }}
       >
@@ -139,7 +138,7 @@ export default function CheckScreen({
       </div>
 
       {sidesChanged && (
-        <p style={{ margin: '10px 0 0', fontSize: 12.5, color: '#C08552' }}>Volume holds moved to where the volume is marked now.</p>
+        <p style={{ margin: '10px 0 0', fontSize: 12.5, color: 'var(--link)' }}>Volume holds moved to where the volume is marked now.</p>
       )}
 
       {done ? (

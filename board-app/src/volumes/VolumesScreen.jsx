@@ -11,7 +11,7 @@ const STATUS_TEXT = {
 };
 
 const smallButton = {
-  background: 'none', border: '1px solid #3a3b3e', color: '#c7c8cb', borderRadius: 8,
+  background: 'none', border: '1px solid var(--line)', color: '#c7c8cb', borderRadius: 8,
   padding: '5px 10px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer',
 };
 
@@ -20,7 +20,7 @@ const nameButton = {
   color: '#EDEAE3', cursor: 'pointer', fontFamily: "'Inter'", textAlign: 'left',
 };
 
-const card = { background: '#232427', border: '1px solid #2A2B2E', borderRadius: 12, padding: 12, marginBottom: 10 };
+const card = { background: 'var(--card)', border: '1px solid var(--line-soft)', borderRadius: 12, padding: 12, marginBottom: 10 };
 
 function NameEditor({ value, onChange, taken, saving, saveLabel = 'Save', placeholder, onSave, onCancel }) {
   const valid = Boolean(value.trim()) && !taken;
@@ -139,7 +139,7 @@ export default function VolumesScreen({ volumes, photoUrl, marking, saving, onSa
               const label = `${volume.name} ${face.name}`;
               const otherSideNames = volume.faces.filter((f) => f.id !== face.id).map((f) => f.name);
               return (
-                <div key={face.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0', borderTop: '1px solid #2A2B2E' }}>
+                <div key={face.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0', borderTop: '1px solid var(--line-soft)' }}>
                   {isEditing('side', face.id) ? (
                     editorFor(nameTaken(otherSideNames, editing.value), (name) => renameSide(volumes, volume.id, face.id, name))
                   ) : (

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { CalendarDays, Flame, Trophy, User } from 'lucide-react';
+import { Bandage, CalendarDays, Flame, Settings, Trophy, User } from 'lucide-react';
 
 const row = {
   display: 'flex', alignItems: 'center', gap: 14, width: '100%', minHeight: 50, padding: '0 18px',
@@ -10,8 +10,9 @@ const row = {
 // The burger menu. It's fixed over the page, so opening it never moves
 // anything, and the dim layer behind it takes the tap that closes it. Rendered
 // outside the header: the header's blur would pin a fixed child to the header
-// itself instead of the screen. `top` is where the burger button ends.
-export default function MainMenu({ top, climberName, onClimber, onWarmup, onLogbook, onStats, onClose }) {
+// itself instead of the screen. `top` is where the burger button ends, and
+// `onInjuryLog` is null when there's no injury log to show.
+export default function MainMenu({ top, climberName, onClimber, onWarmup, onLogbook, onStats, onInjuryLog, onSettings, onClose }) {
   const panelRef = useRef(null);
 
   useEffect(() => {
@@ -38,10 +39,10 @@ export default function MainMenu({ top, climberName, onClimber, onWarmup, onLogb
       <div ref={panelRef} style={{
         position: 'absolute', top: top + 8, right: 20, width: 250, maxWidth: 'calc(100vw - 40px)',
         maxHeight: `calc(100vh - ${top + 28}px)`, overflowY: 'auto', boxSizing: 'border-box',
-        background: '#232427', border: '1px solid #3a3b3e', borderRadius: 14, padding: '6px 0',
+        background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 14, padding: '6px 0',
       }}>
-        <button onClick={pick(onClimber)} style={{ ...row, borderBottom: '1px solid #3a3b3e', marginBottom: 6, paddingBottom: 6 }}>
-          <User size={20} color="#D9552B" aria-hidden="true" style={{ flexShrink: 0 }} />
+        <button onClick={pick(onClimber)} style={{ ...row, borderBottom: '1px solid var(--line)', marginBottom: 6, paddingBottom: 6 }}>
+          <User size={20} color="var(--accent)" aria-hidden="true" style={{ flexShrink: 0 }} />
           <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {climberName ? `Climbing as ${climberName}` : "Who's climbing?"}
           </span>
@@ -49,6 +50,8 @@ export default function MainMenu({ top, climberName, onClimber, onWarmup, onLogb
         <button onClick={pick(onWarmup)} style={row}><Flame size={20} color="#8b8d91" aria-hidden="true" />Warm-up</button>
         <button onClick={pick(onLogbook)} style={row}><CalendarDays size={20} color="#8b8d91" aria-hidden="true" />Logbook</button>
         <button onClick={pick(onStats)} style={row}><Trophy size={20} color="#8b8d91" aria-hidden="true" />Board stats</button>
+        {onInjuryLog && <button onClick={pick(onInjuryLog)} style={row}><Bandage size={20} color="#8b8d91" aria-hidden="true" />Injury log</button>}
+        <button onClick={pick(onSettings)} style={{ ...row, borderTop: '1px solid var(--line)', marginTop: 6, paddingTop: 6 }}><Settings size={20} color="#8b8d91" aria-hidden="true" />Settings</button>
       </div>
     </div>
   );

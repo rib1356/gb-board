@@ -21,7 +21,6 @@ function renderHub(props = {}) {
   const all = {
     injuries: [], checkins: [], today: TODAY, loading: false, loadError: '',
     onOpenInjury: vi.fn(), onCheckIn: vi.fn(), onNewInjury: vi.fn(),
-    hasPhoto: true, uploading: false, onPhotoUpload: vi.fn(), onVolumes: vi.fn(), onSignOut: vi.fn(),
     ...props,
   };
   render(<TweaksHub {...all} />);
@@ -32,6 +31,11 @@ describe('TweaksHub', () => {
   it('says so when nothing is open', () => {
     renderHub({ injuries: [wrist] });
     expect(screen.getByText('Nothing tweaky. Long may it last.')).toBeInTheDocument();
+  });
+
+  it('has no past injuries heading with none to list', () => {
+    renderHub({ injuries: [open] });
+    expect(screen.queryByText('Past injuries')).not.toBeInTheDocument();
   });
 
   it('shows an open injury as a card that checks in or opens it', () => {
@@ -58,7 +62,7 @@ describe('TweaksHub', () => {
 
   it('lists the closed logs newest first, with their month', () => {
     const { onOpenInjury } = renderHub({ injuries: [wrist, open, shoulder, elbow] });
-    expect(screen.getByText('Injury log')).toBeInTheDocument();
+    expect(screen.getByText('Past injuries')).toBeInTheDocument();
     const rows = [/R elbow · Tendon ache/, /L wrist · Sprain/, /R shoulder/].map((name) => screen.getByRole('button', { name }));
     expect(rows.map((row) => row.textContent)).toEqual(['R elbow · Tendon acheJun 26', 'L wrist · SprainMar 25', 'R shoulderNov 24']);
     expect(rows[0].compareDocumentPosition(rows[1]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -93,13 +97,5 @@ describe('TweaksHub', () => {
     renderHub({ loadError: "Couldn't load your tweaks — check your connection and try again." });
     expect(screen.getByText("Couldn't load your tweaks — check your connection and try again.")).toBeInTheDocument();
     expect(screen.queryByText('Nothing tweaky. Long may it last.')).not.toBeInTheDocument();
-  });
-
-  it('keeps board setup and sign out', () => {
-    const { onSignOut } = renderHub();
-    expect(screen.getByText('Board setup')).toBeInTheDocument();
-    expect(screen.getByLabelText('New photo')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
-    expect(onSignOut).toHaveBeenCalled();
   });
 });

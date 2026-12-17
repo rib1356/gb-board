@@ -14,7 +14,7 @@ function matchesButton(hold, volume, face, volumes) {
 function chipStyle(color) {
   return {
     padding: '6px 11px', borderRadius: 8, fontSize: 12.5, fontWeight: 700, cursor: 'pointer',
-    border: `1.5px solid ${color || '#3a3b3e'}`, background: color || 'transparent',
+    border: `1.5px solid ${color || 'var(--line)'}`, background: color || 'transparent',
     color: color ? '#17181A' : '#c7c8cb',
   };
 }

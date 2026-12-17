@@ -5,7 +5,7 @@ import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 
 vi.mock('./lib/boardConfig', () => ({
-  BOARD_TITLE: 'THE CAVE', BOARD_OWNER: 'Sam', INJURY_LOG: false, SETUP_NAME: 'Board setup',
+  BOARD_TITLE: 'THE CAVE', BOARD_OWNER: 'Sam', INJURY_LOG: false, BOARD_COLOUR: 'teal', BOARD_BACKGROUND: 'navy',
 }));
 vi.mock('./lib/supabaseClient', () => ({ supabase: {}, tweaksSupabase: {} }));
 vi.mock('./lib/board');
@@ -40,7 +40,7 @@ describe('App with the injury log off', () => {
   it('shows only the board setup tools, and never asks for injuries', async () => {
     render(<App />);
     await holdTitle();
-    expect(screen.getByRole('heading', { name: 'BOARD SETUP' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'SETTINGS' })).toBeInTheDocument();
     expect(screen.getByLabelText('New photo')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Volumes' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
@@ -49,26 +49,40 @@ describe('App with the injury log off', () => {
     expect(listCheckins).not.toHaveBeenCalled();
   });
 
-  it('asks for the password under the same name', async () => {
+  it('asks for the password without a word about injuries', async () => {
     getTweaksSession.mockResolvedValue(null);
     signInToTweaks.mockResolvedValue(true);
     render(<App />);
     const user = userEvent.setup();
     await holdTitle();
-    expect(screen.getByRole('dialog', { name: 'Board setup' })).toBeInTheDocument();
-    expect(screen.queryByText(/tweak/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Board password' })).toBeInTheDocument();
+    expect(screen.queryByText(/injur|tweak/i)).not.toBeInTheDocument();
     await user.type(screen.getByLabelText('Password'), 'hunter2');
     await user.click(screen.getByRole('button', { name: 'Unlock' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(screen.getByRole('heading', { name: 'BOARD SETUP' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'SETTINGS' })).toBeInTheDocument();
   });
 
-  it('names it on the way back from Volumes', async () => {
+  it('goes back to Settings from Volumes', async () => {
     render(<App />);
     const user = userEvent.setup();
     await holdTitle();
     await user.click(screen.getByRole('button', { name: 'Volumes' }));
-    await user.click(await screen.findByRole('button', { name: 'Board setup' }));
-    expect(screen.getByRole('heading', { name: 'BOARD SETUP' })).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Settings' }));
+    expect(screen.getByRole('heading', { name: 'SETTINGS' })).toBeInTheDocument();
+  });
+
+  it('has no injury log in the menu, even signed in', async () => {
+    render(<App />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Menu' }));
+    expect(screen.getByRole('button', { name: 'Settings' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /injur/i })).not.toBeInTheDocument();
+  });
+
+  it("starts on the board's own colours", () => {
+    render(<App />);
+    expect(document.documentElement.style.getPropertyValue('--accent')).toBe('#2BB8AE');
+    expect(document.documentElement.style.getPropertyValue('--bg')).toBe('#111827');
   });
 });

@@ -3,13 +3,13 @@ import { AREAS, FINGERS, SIDES, injuryStart, injuryTitle, monthYear, normaliseIn
 import { inputStyle, linkButton, primaryButton, sectionHeading } from '../ui';
 
 const SAVE_ERROR = "Couldn't save — check your connection and try again.";
-const ACCENT = '#D9552B';
+const ACCENT = 'var(--accent)';
 
 const heading = { ...sectionHeading, display: 'block', margin: '16px 0 6px' };
 const textInput = { ...inputStyle, marginTop: 0, display: 'block', fontSize: 16, lineHeight: 1.45 };
 const quietButton = { background: 'none', border: 'none', color: '#8b8d91', fontSize: 13.5, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer', padding: '6px 0' };
 const chip = (on) => ({
-  background: on ? '#D9552B22' : 'transparent', border: `1px solid ${on ? ACCENT : '#3a3b3e'}`,
+  background: on ? 'var(--accent-soft)' : 'transparent', border: `1px solid ${on ? ACCENT : 'var(--line)'}`,
   color: on ? '#EDEAE3' : '#b8babd', borderRadius: 999, padding: '7px 12px',
   fontSize: 13, fontWeight: on ? 600 : 500, fontFamily: 'inherit', cursor: 'pointer',
 });
@@ -137,7 +137,7 @@ export default function InjuryForm({ injury, injuries, checkins, onSubmit, onReo
       </div>
       <Field label="How it happened">{(id) => <textarea id={id} rows={3} value={form.how_it_happened} onChange={onText('how_it_happened')} style={{ ...textInput, resize: 'vertical' }} />}</Field>
 
-      {error && <p role="alert" style={{ color: ACCENT, fontSize: 13, margin: '12px 0 0' }}>{error}</p>}
+      {error && <p role="alert" style={{ color: '#D9552B', fontSize: 13, margin: '12px 0 0' }}>{error}</p>}
       <button type="submit" disabled={!canSubmit} style={{ ...primaryButton(canSubmit), width: '100%', marginTop: 16 }}>
         {injury ? 'Save' : 'Start log'}
       </button>

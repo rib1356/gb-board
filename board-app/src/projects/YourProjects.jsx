@@ -8,7 +8,7 @@ function ProjectRow({ project, today, onOpen }) {
   const { problem } = project;
   return (
     <button onClick={() => onOpen(problem.id)} style={{
-      width: '100%', textAlign: 'left', background: '#232427', border: '1px solid #2A2B2E',
+      width: '100%', textAlign: 'left', background: 'var(--card)', border: '1px solid var(--line-soft)',
       borderRadius: 12, padding: '12px 16px', marginBottom: 8, cursor: 'pointer', color: '#EDEAE3',
       display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10,
     }}>

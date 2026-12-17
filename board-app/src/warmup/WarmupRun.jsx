@@ -55,7 +55,7 @@ export default function WarmupRun({ rungs, problems, climberName, onFocus, onSen
       </div>
 
       {finishing && (
-        <div style={{ background: '#232427', border: '1px solid #3a3b3e', borderRadius: 12, padding: 16, marginBottom: 14 }}>
+        <div style={{ background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 12, padding: 16, marginBottom: 14 }}>
           <p style={{ margin: '0 0 4px', fontWeight: 700 }}>{`Warm-up done · ${sentIds.length} / ${climbable}`}</p>
           {/* Optional, and never focused for you: the keyboard stays down
               unless you tap the box, so a feel is still one tap. */}
@@ -96,7 +96,7 @@ export default function WarmupRun({ rungs, problems, climberName, onFocus, onSen
         return (
           <div key={i} style={{ ...rungRow(isCurrent, skipped), cursor: skipped ? 'default' : 'pointer' }}
             onClick={() => { if (!skipped && !finishing && !sending) { setCurrentIndex(i); setSendFailed(false); } }}>
-            {sent ? <CheckCircle2 size={16} color="#5C8A66" /> : isCurrent ? <Play size={16} color="#D9552B" /> : <Circle size={16} color="#6d6f73" />}
+            {sent ? <CheckCircle2 size={16} color="#5C8A66" /> : isCurrent ? <Play size={16} color="var(--accent)" /> : <Circle size={16} color="#6d6f73" />}
             <span style={badge.style}>{badge.text}</span>
             <span style={{ flex: 1 }}>
               {label}
@@ -109,7 +109,7 @@ export default function WarmupRun({ rungs, problems, climberName, onFocus, onSen
                 title={canReroll(rolled, i, problems) ? 'Re-roll' : `only one ${entry.grade}`}
                 disabled={sending || !canReroll(rolled, i, problems)}
                 onClick={(e) => { e.stopPropagation(); setRolled((prev) => rerollRung(prev, i, problems)); }}
-                style={{ background: 'none', border: 'none', color: '#C08552', cursor: 'pointer', padding: 4, display: 'flex' }}
+                style={{ background: 'none', border: 'none', color: 'var(--link)', cursor: 'pointer', padding: 4, display: 'flex' }}
               ><RefreshCw size={15} /></button>
             )}
             {isCurrent && !sent && (

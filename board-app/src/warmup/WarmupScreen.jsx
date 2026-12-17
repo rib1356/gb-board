@@ -57,7 +57,7 @@ export default function WarmupScreen({ rungs, problems, sessions, climber, onFoc
           {sessions.map((s) => {
             const feel = FEELS_BY_VALUE[s.feel];
             return (
-              <li key={s.id} style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', fontSize: 13.5, color: '#c7c8cb', padding: '2px 0', borderBottom: '1px solid #2A2B2E' }}>
+              <li key={s.id} style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', fontSize: 13.5, color: '#c7c8cb', padding: '2px 0', borderBottom: '1px solid var(--line-soft)' }}>
                 {/* The notes wrap under the row; the delete button stays level
                     with the first line. */}
                 <span style={{ padding: `9px 0 ${s.notes ? 8 : 9}px`, minWidth: 0 }}>

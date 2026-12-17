@@ -10,11 +10,11 @@ export default function ClimberSheet({ climbers, currentId, newName, onNewNameCh
       {climbers.map((c) => (
         <button key={c.id} onClick={() => onSelect(c.id)} aria-pressed={c.id === currentId} style={{
           display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', minHeight: 46, textAlign: 'left',
-          background: 'none', border: 'none', borderBottom: '1px solid #2A2B2E', color: '#EDEAE3', padding: '0 4px',
+          background: 'none', border: 'none', borderBottom: '1px solid var(--line-soft)', color: '#EDEAE3', padding: '0 4px',
           fontFamily: 'inherit', fontSize: 16, cursor: 'pointer',
         }}>
           {c.name}
-          {c.id === currentId && <Check size={18} color="#D9552B" aria-hidden="true" />}
+          {c.id === currentId && <Check size={18} color="var(--accent)" aria-hidden="true" />}
         </button>
       ))}
       <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>

@@ -3,7 +3,7 @@ import { useRef } from 'react';
 const MAX = 10;
 const STEP = 0.5;
 const TICKS = [0, 2, 4, 6, 8, 10];
-const ACCENT = '#D9552B';
+const ACCENT = 'var(--accent)';
 
 const snap = (v) => Math.round(v / STEP) * STEP;
 const pct = (v) => `${(v / MAX) * 100}%`;
@@ -116,7 +116,7 @@ export default function PainSlider({ low, high, onChange, single = false, min = 
         onPointerCancel={endDrag}
         style={{ position: 'relative', height: 36, cursor: 'pointer', touchAction: 'none' }}
       >
-        <div style={{ position: 'absolute', top: '50%', left: 0, right: 0, height: 4, marginTop: -2, borderRadius: 2, background: '#3a3b3e' }} />
+        <div style={{ position: 'absolute', top: '50%', left: 0, right: 0, height: 4, marginTop: -2, borderRadius: 2, background: 'var(--line)' }} />
         <div style={{ position: 'absolute', top: '50%', height: 4, marginTop: -2, borderRadius: 2, background: ACCENT, left: pct(fillFrom), width: `${((high - fillFrom) / MAX) * 100}%` }} />
         {!single && thumb('low', low, 'Lowest pain')}
         {thumb('high', high, single ? label : 'Highest pain')}

@@ -126,6 +126,12 @@ async function fromMenu(user, name) {
   await user.click(within(screen.getByRole('dialog', { name: 'Menu' })).getByRole('button', { name }));
 }
 
+// Opens Settings, where the board setup tools are once signed in.
+async function openSettings(user = userEvent.setup()) {
+  await fromMenu(user, 'Settings');
+  return screen.findByText('SETTINGS');
+}
+
 // Checks who the menu says is climbing, and leaves it closed.
 async function climbingAs(name) {
   fireEvent.click(await screen.findByRole('button', { name: 'Menu' }));
@@ -1569,8 +1575,18 @@ describe('App (menu)', () => {
     await user.click(burger);
     const menu = screen.getByRole('dialog', { name: 'Menu' });
     expect(menu).toHaveStyle({ position: 'fixed' });
-    expect(within(menu).getAllByRole('button').map((b) => b.textContent)).toEqual(["Who's climbing?", 'Warm-up', 'Logbook', 'Board stats']);
+    expect(within(menu).getAllByRole('button').map((b) => b.textContent)).toEqual(["Who's climbing?", 'Warm-up', 'Logbook', 'Board stats', 'Settings']);
     expect(burger).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('has the injury log in it only while signed in', async () => {
+    getTweaksSession.mockResolvedValue({ user: { id: 'u1' } });
+    const user = userEvent.setup();
+    render(<App />);
+    await fromMenu(user, 'Injury log');
+    expect(screen.getByText('INJURY LOG')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Board' }));
+    expect(await screen.findByText('THE BOARD')).toBeInTheDocument();
   });
 
   it('closes on a tap outside or Escape, and stays on the board', async () => {
@@ -1594,6 +1610,62 @@ describe('App (menu)', () => {
     await user.click(screen.getByRole('button', { name: 'Board' }));
     expect(await screen.findByText('THE BOARD')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});
+
+describe('App (settings)', () => {
+  const colour = (name) => document.documentElement.style.getPropertyValue(name);
+
+  it('changes the colours for anyone, and keeps them for next time', async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(<App />);
+    expect(colour('--accent')).toBe('#D9552B');
+    await openSettings(user);
+    await user.click(screen.getByRole('button', { name: 'Lime' }));
+    await user.click(screen.getByRole('button', { name: 'Navy' }));
+    expect(colour('--accent')).toBe('#B5D33D');
+    expect(colour('--bg')).toBe('#111827');
+    unmount();
+    document.documentElement.removeAttribute('style');
+    render(<App />);
+    expect(colour('--accent')).toBe('#B5D33D');
+    await openSettings(user);
+    await user.click(screen.getByRole('button', { name: "Back to the board's colours" }));
+    expect(colour('--accent')).toBe('#D9552B');
+    expect(colour('--bg')).toBe('#17181A');
+  });
+
+  it('leaves the board photo out', async () => {
+    getOrCreateBoard.mockResolvedValue({ ...BOARD, photo_url: 'https://cdn.example/b1.jpg' });
+    render(<App />);
+    await openSettings();
+    expect(screen.queryByAltText('Climbing board')).not.toBeInTheDocument();
+  });
+
+  it('unlocks board setup right there, and the menu then has the injury log', async () => {
+    signInToTweaks.mockResolvedValue(true);
+    const user = userEvent.setup();
+    render(<App />);
+    await openSettings(user);
+    await user.click(screen.getByRole('button', { name: 'Unlock board setup' }));
+    await user.type(screen.getByLabelText('Password'), 'hunter2');
+    await user.click(screen.getByRole('button', { name: 'Unlock' }));
+    expect(await screen.findByLabelText('New photo')).toBeInTheDocument();
+    expect(screen.getByText('SETTINGS')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Board' }));
+    await fromMenu(user, 'Injury log');
+    expect(screen.getByText('INJURY LOG')).toBeInTheDocument();
+  });
+
+  it('stays in Settings when the password sheet is closed', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await openSettings(user);
+    await user.click(screen.getByRole('button', { name: 'Unlock board setup' }));
+    await user.click(screen.getByRole('dialog', { name: 'Board password' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByText('SETTINGS')).toBeInTheDocument();
   });
 });
 
@@ -2580,7 +2652,7 @@ describe('App (scroll position)', () => {
     expect(scrollTo).toHaveBeenLastCalledWith(0, 640);
   });
 
-  it('lands at the top of the board after a new photo from Tweaks, with the photo in view', async () => {
+  it('lands at the top of the board after a new photo from Settings, with the photo in view', async () => {
     getTweaksSession.mockResolvedValue({ user: { id: 'u1' } });
     getOrCreateBoard.mockResolvedValue({ ...BOARD, photo_url: 'https://cdn.example/b1.jpg' });
     resizeFileToBlob.mockResolvedValue(new Blob(['x']));
@@ -2589,7 +2661,7 @@ describe('App (scroll position)', () => {
     render(<App />);
     const user = userEvent.setup();
     await screen.findByText('Crimpy Corner');
-    await holdTitle();
+    await openSettings(user);
     scrollTo.mockClear();
     await user.upload(screen.getByLabelText('New photo'), new File(['x'], 'b.jpg', { type: 'image/jpeg' }));
     await screen.findByText('THE BOARD');
@@ -2675,6 +2747,7 @@ describe('App (refreshing the list)', () => {
     listProblems.mockResolvedValueOnce([GASTON]).mockResolvedValue([CRIMPY, GASTON]);
     render(<App />);
     await screen.findByText('Gaston Traverse');
+    await act(async () => {}); // until it's listening for touches
 
     act(() => { touch('touchstart', 100); });
     let move;
@@ -2689,6 +2762,7 @@ describe('App (refreshing the list)', () => {
     listProblems.mockResolvedValue([GASTON]);
     render(<App />);
     await screen.findByText('Gaston Traverse');
+    await act(async () => {}); // until it's listening for touches
 
     act(() => { touch('touchstart', 100); });
     act(() => { touch('touchmove', 130); });
@@ -2771,7 +2845,7 @@ describe('App (volume faces on a problem)', () => {
   });
 });
 
-describe('App (Tweaks door and board setup)', () => {
+describe('App (the password, and board setup)', () => {
   const WITH_PHOTO = { ...BOARD, photo_url: 'https://cdn.example/b1.jpg' };
   const climbAs = (name) => {
     localStorage.setItem('board-app:currentClimberId', 'c1');
@@ -2782,20 +2856,20 @@ describe('App (Tweaks door and board setup)', () => {
   it('asks for the password on a long press when signed out', async () => {
     render(<App />);
     await holdTitle();
-    expect(screen.getByRole('dialog', { name: 'Tweaks' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Board password' })).toBeInTheDocument();
   });
 
   it("keeps the password sheet open through the click iOS sends as the finger lifts", async () => {
     render(<App />);
-    await holdTitle(() => screen.getByRole('dialog', { name: 'Tweaks' }));
-    expect(screen.getByRole('dialog', { name: 'Tweaks' })).toBeInTheDocument();
+    await holdTitle(() => screen.getByRole('dialog', { name: 'Board password' }));
+    expect(screen.getByRole('dialog', { name: 'Board password' })).toBeInTheDocument();
   });
 
-  it("stays in Tweaks through the click iOS sends as the finger lifts", async () => {
+  it("stays in the injury log through the click iOS sends as the finger lifts", async () => {
     signedIn();
     render(<App />);
     await holdTitle(() => screen.getByRole('button', { name: /board/i }));
-    expect(screen.getByText('TWEAKS')).toBeInTheDocument();
+    expect(screen.getByText('INJURY LOG')).toBeInTheDocument();
   });
 
   it('does nothing on a quick tap', async () => {
@@ -2807,7 +2881,7 @@ describe('App (Tweaks door and board setup)', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('opens Tweaks with the right password', async () => {
+  it('opens the injury log with the right password', async () => {
     signInToTweaks.mockResolvedValue(true);
     render(<App />);
     const user = userEvent.setup();
@@ -2815,15 +2889,14 @@ describe('App (Tweaks door and board setup)', () => {
     await user.type(screen.getByLabelText('Password'), 'hunter2');
     await user.click(screen.getByRole('button', { name: 'Unlock' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(screen.getByText('TWEAKS')).toBeInTheDocument();
-    expect(screen.getByText('Board setup')).toBeInTheDocument();
+    expect(screen.getByText('INJURY LOG')).toBeInTheDocument();
   });
 
   it('goes straight in when already signed in', async () => {
     signedIn();
     render(<App />);
     await holdTitle();
-    expect(screen.getByText('TWEAKS')).toBeInTheDocument();
+    expect(screen.getByText('INJURY LOG')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
@@ -2843,56 +2916,57 @@ describe('App (Tweaks door and board setup)', () => {
     expect(screen.getByLabelText('Upload a photo of your board')).toBeInTheDocument();
   });
 
-  it('opens Volumes from Tweaks, and its back link returns to Tweaks', async () => {
+  it('opens Volumes from Settings, and its back link returns there', async () => {
     signedIn();
     getOrCreateBoard.mockResolvedValue(WITH_PHOTO);
     render(<App />);
     const user = userEvent.setup();
-    await holdTitle();
+    await openSettings(user);
     await user.click(screen.getByRole('button', { name: 'Volumes' }));
     expect(await screen.findByText(/No volumes yet/)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /tweaks/i }));
-    expect(screen.getByText('TWEAKS')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Settings' }));
+    expect(screen.getByText('SETTINGS')).toBeInTheDocument();
   });
 
-  it('goes back to the board after a new photo from Tweaks', async () => {
+  it('goes back to the board after a new photo from Settings', async () => {
     signedIn();
     getOrCreateBoard.mockResolvedValue(WITH_PHOTO);
     resizeFileToBlob.mockResolvedValue(new Blob(['x']));
     uploadBoardPhoto.mockResolvedValue({ ...WITH_PHOTO, photo_url: 'https://cdn.example/new.jpg' });
     render(<App />);
     const user = userEvent.setup();
-    await holdTitle();
+    await openSettings(user);
     await user.upload(screen.getByLabelText('New photo'), new File(['x'], 'b.jpg', { type: 'image/jpeg' }));
     expect(await screen.findByText('THE BOARD')).toBeInTheDocument();
     expect(uploadBoardPhoto).toHaveBeenCalledWith('b1', expect.anything());
   });
 
-  it('signs out back to the board, and the next long press asks again', async () => {
+  it('signs out and stays in Settings, and the next long press asks again', async () => {
     signedIn();
     signOutOfTweaks.mockResolvedValue();
     render(<App />);
     const user = userEvent.setup();
-    await holdTitle();
+    await openSettings(user);
     await user.click(screen.getByRole('button', { name: 'Sign out' }));
-    expect(await screen.findByText('THE BOARD')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Unlock board setup' })).toBeInTheDocument();
     expect(signOutOfTweaks).toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Board' }));
     await holdTitle();
-    expect(screen.getByRole('dialog', { name: 'Tweaks' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Board password' })).toBeInTheDocument();
   });
 
-  it('signs out back to the board straight away, even with the server slow to answer', async () => {
+  it('locks board setup straight away, even with the server slow to answer', async () => {
     signedIn();
     signOutOfTweaks.mockReturnValue(new Promise(() => {}));
     render(<App />);
     const user = userEvent.setup();
-    await holdTitle();
+    await openSettings(user);
     await user.click(screen.getByRole('button', { name: 'Sign out' }));
-    expect(screen.getByText('THE BOARD')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Unlock board setup' })).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('goes from Tweaks back to the board', async () => {
+  it('goes from the injury log back to the board', async () => {
     signedIn();
     render(<App />);
     const user = userEvent.setup();
@@ -2929,7 +3003,7 @@ describe('App (injury log)', () => {
     await screen.findByText('RH RING FINGER');
   }
 
-  it('shows the open injury in Tweaks', async () => {
+  it('shows the open injury in the injury log', async () => {
     render(<App />);
     await holdTitle();
     expect(await screen.findByText('RH ring finger')).toBeInTheDocument();
@@ -2954,8 +3028,8 @@ describe('App (injury log)', () => {
     const user = userEvent.setup();
     await openTheInjury(user);
     expect(screen.getByText('Check-ins')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /tweaks/i }));
-    expect(await screen.findByText('TWEAKS')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Injury log' }));
+    expect(await screen.findByText('INJURY LOG')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /board/i }));
     expect(await screen.findByText('THE BOARD')).toBeInTheDocument();
   });
@@ -2998,19 +3072,19 @@ describe('App (injury log)', () => {
     listInjuries.mockRejectedValue({ code: '42501' });
     render(<App />);
     await holdTitle();
-    expect(await screen.findByRole('dialog', { name: 'Tweaks' })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'Board password' })).toBeInTheDocument();
   });
 
   it('goes back to the board if the password sheet is closed instead', async () => {
     listInjuries.mockRejectedValue({ code: '42501' });
     render(<App />);
     await holdTitle();
-    fireEvent.click(await screen.findByRole('dialog', { name: 'Tweaks' }));
+    fireEvent.click(await screen.findByRole('dialog', { name: 'Board password' }));
     expect(await screen.findByText('THE BOARD')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('stays in Tweaks and reloads after unlocking again', async () => {
+  it('stays in the injury log and reloads after unlocking again', async () => {
     listInjuries.mockRejectedValueOnce({ code: '42501' });
     signInToTweaks.mockResolvedValue(true);
     render(<App />);
@@ -3019,7 +3093,7 @@ describe('App (injury log)', () => {
     await user.type(await screen.findByLabelText('Password'), 'hunter2');
     await user.click(screen.getByRole('button', { name: 'Unlock' }));
     expect(await screen.findByText('RH ring finger')).toBeInTheDocument();
-    expect(screen.getByText('TWEAKS')).toBeInTheDocument();
+    expect(screen.getByText('INJURY LOG')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
@@ -3036,7 +3110,7 @@ describe('App (injury log)', () => {
     await user.click(screen.getByRole('button', { name: 'Save check-in' }));
     await user.type(await screen.findByLabelText('Password'), 'hunter2');
     await user.click(screen.getByRole('button', { name: 'Unlock' }));
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Tweaks' })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Board password' })).not.toBeInTheDocument());
     expect(screen.getByLabelText("How's it feeling?")).toHaveValue('Bit stiff');
     await user.click(screen.getByRole('button', { name: 'Save check-in' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -3074,7 +3148,7 @@ describe('App (volumes setup)', () => {
   });
 
   async function openVolumes(user) {
-    await holdTitle();
+    await openSettings(user);
     await user.click(await screen.findByRole('button', { name: 'Volumes' }));
     const photo = await screen.findByAltText('Climbing board');
     vi.spyOn(photo.parentElement, 'getBoundingClientRect').mockReturnValue({
@@ -3085,8 +3159,8 @@ describe('App (volumes setup)', () => {
 
   it('has no Volumes button until the board has a photo', async () => {
     render(<App />);
-    await holdTitle();
-    expect(screen.getByText('TWEAKS')).toBeInTheDocument();
+    await openSettings();
+    expect(screen.getByText('SETTINGS')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Volumes' })).not.toBeInTheDocument();
   });
 
@@ -4162,15 +4236,15 @@ describe('App (move problems)', () => {
   });
 
   async function openMove(user) {
-    await holdTitle();
+    await openSettings(user);
     await user.click(await screen.findByRole('button', { name: /Move problems/ }));
   }
 
-  it('offers the tool in Tweaks while problems are on an older photo', async () => {
+  it('offers the tool in Settings while problems are on an older photo', async () => {
     getOrCreateBoard.mockResolvedValue(board());
     listProblems.mockResolvedValue([P1, P2]);
     render(<App />);
-    await holdTitle();
+    await openSettings();
     expect(await screen.findByRole('button', { name: 'Move problems · 2' })).toBeInTheDocument();
     expect(screen.getByText('Same spot, same height, 1× lens — tape a mark on the floor.')).toBeInTheDocument();
   });
@@ -4179,8 +4253,7 @@ describe('App (move problems)', () => {
     getOrCreateBoard.mockResolvedValue(board());
     listProblems.mockResolvedValue([{ ...P1, photo_url: NEW }]);
     render(<App />);
-    await holdTitle();
-    await screen.findByText('TWEAKS');
+    await openSettings();
     expect(screen.queryByRole('button', { name: /Move problems|Moved problems/ })).not.toBeInTheDocument();
   });
 
@@ -4443,7 +4516,7 @@ describe('App (move problems)', () => {
     });
 
     async function openMoved(user) {
-      await holdTitle();
+      await openSettings(user);
       await user.click(await screen.findByRole('button', { name: 'Moved problems' }));
     }
 
@@ -4522,14 +4595,14 @@ describe('App (move problems)', () => {
       expect(screen.getByText('2 of 2 · 1 checked again')).toBeInTheDocument();
     });
 
-    it('ends once every problem is checked and you go back to Tweaks', async () => {
+    it('ends once every problem is checked and you go back to Settings', async () => {
       render(<App />);
       const user = userEvent.setup();
       await startCheckAgain(user);
       await user.click(screen.getByRole('button', { name: 'Looks good' }));
       await user.click(await screen.findByRole('button', { name: 'Looks good' }));
       expect(await screen.findByText('All checked again.')).toBeInTheDocument();
-      await user.click(screen.getByRole('button', { name: 'Back to Tweaks' }));
+      await user.click(screen.getByRole('button', { name: 'Back to Settings' }));
 
       await user.click(await screen.findByRole('button', { name: 'Moved problems' }));
       expect(screen.getByText(/· 2 moved$/)).toBeInTheDocument();

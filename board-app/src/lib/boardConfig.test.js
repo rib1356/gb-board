@@ -23,17 +23,15 @@ describe('boardConfig', () => {
     expect(BOARD_OWNER).toBe('Rob');
   });
 
-  it('has the injury log, under Tweaks, unless it is turned off', async () => {
+  it('has the injury log unless it is turned off', async () => {
     vi.stubEnv('VITE_INJURY_LOG', undefined);
-    const { INJURY_LOG, SETUP_NAME } = await load();
+    const { INJURY_LOG } = await load();
     expect(INJURY_LOG).toBe(true);
-    expect(SETUP_NAME).toBe('Tweaks');
   });
 
-  it('is just Board setup with the injury log off', async () => {
+  it('has no injury log when the site turns it off', async () => {
     vi.stubEnv('VITE_INJURY_LOG', 'off');
-    const { INJURY_LOG, SETUP_NAME } = await load();
+    const { INJURY_LOG } = await load();
     expect(INJURY_LOG).toBe(false);
-    expect(SETUP_NAME).toBe('Board setup');
   });
 });

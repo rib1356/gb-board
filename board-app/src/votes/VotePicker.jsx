@@ -10,8 +10,8 @@ const FEELS = ['soft', null, 'hard'];
 function chipStyle(picked) {
   return {
     padding: '6px 9px', borderRadius: 6, fontSize: 13, fontFamily: "'JetBrains Mono', monospace",
-    fontWeight: 700, cursor: 'pointer', border: '1px solid #3a3b3e',
-    background: picked ? '#D9552B' : 'transparent', color: picked ? '#17181A' : '#c7c8cb',
+    fontWeight: 700, cursor: 'pointer', border: '1px solid var(--line)',
+    background: picked ? 'var(--accent)' : 'transparent', color: picked ? '#17181A' : '#c7c8cb',
   };
 }
 
@@ -95,7 +95,7 @@ export default function VotePicker({ choices, grade, feel, stars, onChange, anyG
               onClick={() => onChange({ grade, feel: feel ?? null, stars: n === stars ? null : n })}
               style={{ background: 'none', border: 'none', padding: 2, cursor: 'pointer' }}
             >
-              <Star size={22} fill={filled ? '#D9552B' : 'none'} color={filled ? '#D9552B' : '#8b8d91'} />
+              <Star size={22} fill={filled ? 'var(--accent)' : 'none'} color={filled ? 'var(--accent)' : '#8b8d91'} />
             </button>
           );
         })}

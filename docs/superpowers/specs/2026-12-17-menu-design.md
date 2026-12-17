@@ -27,5 +27,3 @@ moving it.
 **Also fixed:** coming back to the list now and then landed about a photo's
 height too far down, because the page grew when the board photo loaded again.
 The photo's space is now kept once it has loaded.
-
-**Not in this change:** the Settings entry and colours, which come next.

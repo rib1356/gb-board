@@ -16,7 +16,7 @@ function Zoom({ src, at, width, height, zoom, size, style }) {
     <div aria-hidden="true" style={{
       position: 'absolute', width: size, height: size, borderRadius: '50%', overflow: 'hidden',
       border: `2px solid ${PIN_COLOR}`, boxShadow: '0 4px 14px #000a', pointerEvents: 'none',
-      backgroundColor: '#17181A', backgroundImage: `url("${src}")`, backgroundRepeat: 'no-repeat',
+      backgroundColor: 'var(--bg)', backgroundImage: `url("${src}")`, backgroundRepeat: 'no-repeat',
       backgroundSize: `${width * zoom}px ${height * zoom}px`,
       backgroundPosition: `${size / 2 - at.x * width * zoom}px ${size / 2 - at.y * height * zoom}px`,
       ...style,
@@ -79,7 +79,7 @@ export default function PinPhoto({ src, alt, pins, onChange, maxPins = 8, locked
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
         style={{
-          position: 'relative', borderRadius: 14, overflow: 'hidden', border: '1px solid #2A2B2E',
+          position: 'relative', borderRadius: 14, overflow: 'hidden', border: '1px solid var(--line-soft)',
           touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none', cursor: 'crosshair',
         }}
       >

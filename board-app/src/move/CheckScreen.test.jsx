@@ -91,7 +91,7 @@ describe('CheckScreen', () => {
   it('says when everything has moved', () => {
     const { onIndexChange } = setup({ list: [moved('p1', 'A'), moved('p2', 'B')] });
     expect(screen.getByText("All moved. The old photo isn't used any more.")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Back to Tweaks' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Settings' }));
     expect(onIndexChange).toHaveBeenCalledWith(-1);
   });
 
@@ -158,7 +158,7 @@ describe('CheckScreen', () => {
       expect(screen.queryByRole('button', { name: 'Check all again from the start' })).not.toBeInTheDocument();
     });
 
-    it('is offered next to Back to Tweaks once everything has moved', () => {
+    it('is offered next to Back to Settings once everything has moved', () => {
       const { onCheckAgain } = setup({ list: [moved('p1', 'A'), moved('p2', 'B')] });
       fireEvent.click(screen.getByRole('button', { name: 'Check all again from the start' }));
       expect(onCheckAgain).toHaveBeenCalled();
@@ -201,7 +201,7 @@ describe('CheckScreen', () => {
       const { onIndexChange } = setup({ list: [moved('p1', 'A'), moved('p2', 'B')], again: new Set(['p1', 'p2']) });
       expect(screen.getByText('All checked again.')).toBeInTheDocument();
       expect(screen.queryByText(/All moved/)).not.toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: 'Back to Tweaks' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Back to Settings' }));
       expect(onIndexChange).toHaveBeenCalledWith(-1);
     });
   });

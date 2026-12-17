@@ -26,7 +26,7 @@ export default function MapHoldsButton({ show, onMapHolds }) {
       ) : (
         <>
           <button onClick={run} style={{
-            background: '#2A2B2E', border: '1px solid #3a3b3f', borderRadius: 8, color: '#EDEAE3',
+            background: 'var(--line-soft)', border: '1px solid var(--line)', borderRadius: 8, color: '#EDEAE3',
             padding: '7px 12px', fontSize: 12.5, cursor: 'pointer', fontFamily: "'Inter'",
           }}>Map the holds</button>
           <div style={{ marginTop: 4 }}>Best on a computer: this outlines every hold in one go.</div>
