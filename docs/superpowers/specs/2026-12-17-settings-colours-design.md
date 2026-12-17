@@ -17,6 +17,11 @@ locally, so there's no database change.
   hasn't picked follows those. Without them it's orange on charcoal, as before.
 - **Board setup:** new photo, volumes, moving problems and sign out, behind the
   board password. Unlocking shows them right there.
+- **Board name**, first in board setup: up to 14 letters, saved on the board for
+  everyone in the `name` column it always had. Until someone sets one (it's still
+  `Home Board`) the title is the site's `VITE_BOARD_TITLE`, and clearing it goes
+  back to that. Long names shrink from 32px to as little as 20px to fit beside
+  New problem. It's the browser tab's title too.
 
 **Injury log** is its own screen now, and is in the menu only while signed in on
 a board that has one. Signed out, nothing in the app mentions it. Holding the

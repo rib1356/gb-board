@@ -1,8 +1,9 @@
 import { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { Camera, Plus, ChevronLeft, Check, Trash2, CircleDot, Loader2, Star, Pencil, CheckCircle2, Menu, RefreshCw, StarHalf, Trophy, Zap, Search, X } from 'lucide-react';
-import { BOARD_OWNER, BOARD_TITLE, INJURY_LOG } from './lib/boardConfig';
+import { BOARD_OWNER, INJURY_LOG } from './lib/boardConfig';
+import { boardTitle, nameToSave } from './lib/boardName';
 import { applyColours, loadColours, resetColours, saveColours } from './lib/colours';
-import { getOrCreateBoard, listProblems, uploadBoardPhoto, uploadProblemMask, createProblem, deleteProblem, updateProblem, setProblemGrade, restoreProblem, listTicks, listBoardTicks, listBoardVotes, listBoardProjectSessions, addProjectSession, removeProjectSession, saveVote, createTick, deleteTick, listClimbers, createClimber, listWarmupSessions, saveWarmup, saveVolumes, createWarmupSession, deleteWarmupSession, uploadMaskFile, moveProblem, saveAlignments, listHolds, addHold, deleteHold, listPhotoProblems } from './lib/board';
+import { getOrCreateBoard, listProblems, uploadBoardPhoto, uploadProblemMask, createProblem, deleteProblem, updateProblem, setProblemGrade, restoreProblem, listTicks, listBoardTicks, listBoardVotes, listBoardProjectSessions, addProjectSession, removeProjectSession, saveVote, createTick, deleteTick, listClimbers, createClimber, listWarmupSessions, saveWarmup, saveVolumes, saveBoardName, createWarmupSession, deleteWarmupSession, uploadMaskFile, moveProblem, saveAlignments, listHolds, addHold, deleteHold, listPhotoProblems } from './lib/board';
 import { outlinesForSavedHolds, splitOutline } from './lib/holdMap';
 import { maskToOutline } from './lib/outline';
 import { mapHolds } from './lib/mapHolds';
@@ -49,6 +50,7 @@ import { useTweaks } from './tweaks/useTweaks';
 import MainMenu from './menu/MainMenu';
 import ClimberSheet from './menu/ClimberSheet';
 import SettingsScreen from './settings/SettingsScreen';
+import FitTitle from './FitTitle';
 import { useLongPress } from './tweaks/useLongPress';
 import { todayISO } from './lib/warmup';
 import { localDate } from './lib/dates';
@@ -160,6 +162,9 @@ export default function App() {
   const tweaks = useTweaks();
   const [colours, setColours] = useState(loadColours);
   useLayoutEffect(() => applyColours(colours), [colours]);
+  const title = boardTitle(board);
+  // Also the name a phone suggests when you add the app to its home screen.
+  useEffect(() => { document.title = title; }, [title]);
   const [unlocking, setUnlocking] = useState(false);
   // The injury the injury page (and its edit form) shows.
   const [injuryId, setInjuryId] = useState(null);
@@ -1403,9 +1408,9 @@ export default function App() {
       )}
 
       <div style={{ padding: '20px 20px 14px', borderBottom: '1px solid var(--line-soft)', position: 'sticky', top: 0, background: 'var(--bg-glass)', backdropFilter: 'blur(6px)', zIndex: 10 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           {view === 'list' ? (
-            <h1 {...titlePress} style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 32, letterSpacing: 1.5, margin: 0, color: '#EDEAE3', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none' }}>{BOARD_TITLE}</h1>
+            <FitTitle {...titlePress}>{title}</FitTitle>
           ) : view === 'warmup-run' ? (
             <h1 style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 32, letterSpacing: 1.5, margin: 0, color: '#EDEAE3' }}>WARM-UP</h1>
           ) : (
@@ -1414,7 +1419,7 @@ export default function App() {
             </button>
           )}
           {view === 'list' && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
             <button onClick={startNewProblem} disabled={!board?.photo_url} style={{
               display: 'flex', alignItems: 'center', gap: 6, background: board?.photo_url ? 'var(--accent)' : 'var(--line)', color: '#17181A',
               border: 'none', borderRadius: 8, padding: '9px 14px', fontWeight: 700, fontSize: 14, cursor: board?.photo_url ? 'pointer' : 'not-allowed',
@@ -2026,6 +2031,8 @@ export default function App() {
             onResetColours={() => setColours(resetColours())}
             unlocked={tweaks.status === 'signed-in'}
             onUnlock={() => setUnlocking(true)}
+            boardName={board ? title : null}
+            onRename={async (typed) => setBoard(await saveBoardName(board.id, nameToSave(typed)))}
             hasPhoto={!!board?.photo_url}
             uploading={uploading}
             onPhotoUpload={async (e) => {

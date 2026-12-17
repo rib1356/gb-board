@@ -1,11 +1,11 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { render, screen, fireEvent, within, waitFor } from '@testing-library/react';
 import SettingsScreen from './SettingsScreen';
 
 function renderSettings(props = {}) {
   const all = {
     colours: { accent: 'orange', background: 'charcoal' }, onColours: vi.fn(), onResetColours: vi.fn(),
-    unlocked: false, onUnlock: vi.fn(),
+    unlocked: false, onUnlock: vi.fn(), boardName: 'THE BOARD', onRename: vi.fn().mockResolvedValue(),
     hasPhoto: true, uploading: false, onPhotoUpload: vi.fn(), onVolumes: vi.fn(),
     moveCount: 0, hasMoved: false, onMoveProblems: vi.fn(), onSignOut: vi.fn(),
     ...props,
@@ -43,9 +43,36 @@ describe('SettingsScreen', () => {
   it('keeps board setup behind the password', () => {
     const { onUnlock } = renderSettings({ moveCount: 2 });
     expect(screen.queryByLabelText('New photo')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Board name')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Volumes|Move problems|Sign out/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Unlock board setup' }));
     expect(onUnlock).toHaveBeenCalled();
+  });
+
+  it('renames the board', async () => {
+    const { onRename } = renderSettings({ unlocked: true });
+    const name = screen.getByLabelText('Board name');
+    expect(name).toHaveValue('THE BOARD');
+    expect(name).toHaveAttribute('maxlength', '14');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    fireEvent.change(name, { target: { value: 'The Cave' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onRename).toHaveBeenCalledWith('The Cave');
+    expect(await screen.findByText('Saved')).toBeInTheDocument();
+  });
+
+  it("says so when the name doesn't save, and keeps what you typed", async () => {
+    renderSettings({ unlocked: true, onRename: vi.fn().mockRejectedValue(new Error('offline')) });
+    fireEvent.change(screen.getByLabelText('Board name'), { target: { value: 'The Cave' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save the name");
+    expect(screen.getByLabelText('Board name')).toHaveValue('The Cave');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled());
+  });
+
+  it("has no name to change when the board didn't load", () => {
+    renderSettings({ unlocked: true, boardName: null });
+    expect(screen.queryByLabelText('Board name')).not.toBeInTheDocument();
   });
 
   it('shows the setup tools once unlocked', () => {
