@@ -1991,7 +1991,6 @@ export default function App() {
             warmups={boardWarmups}
             climberCount={climbers.length}
             today={localDate()}
-            votes={boardVotes}
             photoUrl={board?.photo_url ?? null}
             onOpenProblem={(problemId) => openProblem(problemId, 'stats')}
             outlines={holdOutlines ?? NO_OUTLINES}

@@ -2011,26 +2011,16 @@ describe('App (board stats)', () => {
     return user;
   };
 
-  it("opens from the trophy button with this month's crew board, sorted by new ticks", async () => {
+  it("opens from the menu with the all time crew board, most problems first", async () => {
+    listBoardProjectSessions.mockResolvedValue([{ id: 's1', problem_id: 'p3', climber: 'Rob', worked_on: '2026-09-20' }]);
     await openStats();
     expect(screen.getByRole('heading', { name: 'Board stats' })).toBeInTheDocument();
     expect(screen.getByText('3 problems · 2 climbers')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'October crew board' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Crew board' })).toBeInTheDocument();
     const rows = within(screen.getByRole('table')).getAllByRole('row');
-    expect(rows.map((r) => r.textContent)).toEqual(['ClimberProblemsNewFlashesTop', 'Shawn221V5', 'Rob110V5']);
+    expect(rows.map((r) => r.textContent)).toEqual(['ClimberSessionsSendsProblemsFlashesTop', 'Shawn2221V5', 'Rob2110V5']);
     expect(screen.queryByText('No board photo yet')).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Heatmap' })).not.toBeInTheDocument();
-  });
-
-  it('switches the crew board to all time', async () => {
-    listBoardProjectSessions.mockResolvedValue([{ id: 's1', problem_id: 'p3', climber: 'Rob', worked_on: '2026-09-20' }]);
-    const user = await openStats();
-    await user.click(screen.getByRole('button', { name: 'All time' }));
-    expect(screen.getByRole('heading', { name: 'All time crew board' })).toBeInTheDocument();
-    const rows = within(screen.getByRole('table')).getAllByRole('row');
-    expect(rows.map((r) => r.textContent)).toEqual(['ClimberSessionsProblemsFlashesTop', 'Shawn221V5', 'Rob210V5']);
-    await user.click(screen.getByRole('button', { name: 'October' }));
-    expect(screen.getByRole('heading', { name: 'October crew board' })).toBeInTheDocument();
   });
 
   it('keeps warm-up sends out of Popular lately, and still shows it if the warm-ups fail to load', async () => {
@@ -2066,20 +2056,12 @@ describe('App (board stats)', () => {
     expect(screen.queryByRole('heading', { name: 'Heatmap' })).toBeNull();
   });
 
-  it('shows the latest FAs, classics, popular lately and every open project with how long it has been open', async () => {
+  it('shows the latest FAs, popular lately and every open project with how long it has been open', async () => {
     await openStats();
     expect(screen.getByText('Most FAs')).toBeInTheDocument();
     expect(within(screen.getByRole('button', { name: /Crimpy Corner.*Shawn · 8 Oct/ })).getByText('V3')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Classics' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Popular lately' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Pinchin.*set by Rob.*open 34 days/ })).toBeInTheDocument();
-  });
-
-  it("ranks classics by the crew's average star vote, keeping the old rating where nobody has voted", async () => {
-    listBoardVotes.mockResolvedValue([{ id: 'v1', problem_id: 'p2', climber: 'Shawn', grade: null, stars: 5 }]);
-    await openStats();
-    expect(screen.getByRole('button', { name: /Crimpy Corner.*5\.0 stars/ })).toHaveTextContent('★ 5.0');
-    expect(screen.getByRole('button', { name: /Gaston Traverse.*5 stars/ })).toHaveTextContent('★ 5');
   });
 
   it('opens a problem from a row, and Back returns to Stats', async () => {
@@ -2090,12 +2072,12 @@ describe('App (board stats)', () => {
     expect(screen.getByRole('heading', { name: 'Board stats' })).toBeInTheDocument();
   });
 
-  it("says when nobody has sent anything yet this month, naming last month's top ticker", async () => {
-    vi.setSystemTime(new Date(2026, 10, 2, 12)); // 2 Nov
+  it('says when nobody has sent anything yet', async () => {
+    listBoardTicks.mockResolvedValue([]);
     await openStats();
-    expect(screen.getByText('No sends yet in November')).toBeInTheDocument();
-    expect(screen.getByText('Last month: Shawn ticked the most new problems (2)')).toBeInTheDocument();
+    expect(screen.getByText('No sends yet')).toBeInTheDocument();
   });
+
   it('shows who got the FA on a problem, and when', async () => {
     render(<App />);
     const user = userEvent.setup();

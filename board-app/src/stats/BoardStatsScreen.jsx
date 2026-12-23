@@ -1,11 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import {
-  crewBoard, allTimeCrew, latestFAs, faTally, classics, popularLately, openProjects, leastClimbedLately, daysAgoLabel, openLabel,
+  crewBoard, latestFAs, faTally, popularLately, openProjects, leastClimbedLately, daysAgoLabel, openLabel,
 } from '../lib/boardStats';
 import { problemsOnPhoto } from '../lib/heatmap';
 import Heatmap from './Heatmap';
 import ProblemRow from './ProblemRow';
-import { monthOf, previousMonth, nextMonth, monthName } from '../lib/dates';
 import { formatShortDate, sectionHeading } from '../ui';
 
 const muted = '#8b8d91';
@@ -24,13 +23,12 @@ function Section({ title, note, children }) {
   );
 }
 
-const MONTH_COLUMNS = [['problems', 'Problems'], ['newTicks', 'New'], ['flashes', 'Flashes'], ['top', 'Top']];
-const ALL_TIME_COLUMNS = [['sessions', 'Sessions'], ['problems', 'Problems'], ['flashes', 'Flashes'], ['top', 'Top']];
+const COLUMNS = [['sessions', 'Sessions'], ['sends', 'Sends'], ['problems', 'Problems'], ['flashes', 'Flashes'], ['top', 'Top']];
 
 // The leader in each column is in bold; ties are all bold.
-function CrewBoard({ rows, columns }) {
+function CrewBoard({ rows }) {
   const best = (key) => Math.max(...rows.map((r) => r[key] ?? -1));
-  const leads = Object.fromEntries(columns.map(([key]) => [key, best(key)]));
+  const leads = Object.fromEntries(COLUMNS.map(([key]) => [key, best(key)]));
   const cell = (row, key, text) => {
     const lead = row[key] !== null && row[key] === leads[key] && (key === 'top' || leads[key] > 0);
     return <td key={key} style={{ ...cellStyle, ...(lead && { color: '#EDEAE3', fontWeight: 700 }) }}>{text}</td>;
@@ -41,14 +39,14 @@ function CrewBoard({ rows, columns }) {
       <thead>
         <tr>
           <th style={{ ...head, textAlign: 'left' }}>Climber</th>
-          {columns.map(([key, label]) => <th key={key} style={head}>{label}</th>)}
+          {COLUMNS.map(([key, label]) => <th key={key} style={head}>{label}</th>)}
         </tr>
       </thead>
       <tbody>
         {rows.map((row) => (
           <tr key={row.name}>
             <td style={{ ...cellStyle, textAlign: 'left', color: '#EDEAE3', fontWeight: 600 }}>{row.name}</td>
-            {columns.map(([key]) => cell(row, key, key !== 'top' ? row[key] : row.top === null ? '–' : `V${row.top}`))}
+            {COLUMNS.map(([key]) => cell(row, key, key !== 'top' ? row[key] : row.top === null ? '–' : `V${row.top}`))}
           </tr>
         ))}
       </tbody>
@@ -56,40 +54,21 @@ function CrewBoard({ rows, columns }) {
   );
 }
 
-function MonthOrAllTime({ month, allTime, onChange }) {
-  return (
-    <div role="group" aria-label="Crew board" style={{ display: 'flex', gap: 8, marginTop: 18 }}>
-      {[[monthName(month), false], ['All time', true]].map(([label, value]) => (
-        <button key={label} type="button" aria-pressed={allTime === value} onClick={() => onChange(value)} style={{
-          flex: 1, minHeight: 40, borderRadius: 8, fontSize: 13.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
-          border: `1px solid ${allTime === value ? 'var(--accent)' : 'var(--line)'}`,
-          background: allTime === value ? 'var(--accent)' : 'transparent', color: allTime === value ? '#17181A' : '#b8babd',
-        }}>{label}</button>
-      ))}
-    </div>
-  );
-}
-
 const NO_SESSIONS = [];
 
 // `warmups` is null until they've loaded.
 export default function BoardStatsScreen({
-  problems, ticks, projectSessions = NO_SESSIONS, warmups = null, climberCount, today, votes, photoUrl, onOpenProblem,
+  problems, ticks, projectSessions = NO_SESSIONS, warmups = null, climberCount, today, photoUrl, onOpenProblem,
   outlines = [], pickedPoint = null, onPickPoint, onSplitHold, onMapHolds, holdsLoaded = true,
 }) {
-  const month = monthOf(today);
-  const [allTime, setAllTime] = useState(false);
   const popular = useMemo(() => (warmups ? popularLately(problems, ticks, warmups, today) : []), [problems, ticks, warmups, today]);
   const stats = useMemo(() => ({
-    everyone: allTimeCrew(problems, ticks, projectSessions),
-    crew: crewBoard(problems, ticks, month),
-    lastMonthTop: crewBoard(problems, ticks, previousMonth(month)).find((r) => r.newTicks > 0) || null,
+    crew: crewBoard(problems, ticks, projectSessions),
     fas: latestFAs(problems, ticks),
     tally: faTally(problems, ticks),
-    classics: classics(problems, ticks, votes, today),
     open: openProjects(problems, ticks, today),
     dusty: leastClimbedLately(problems, ticks, today),
-  }), [problems, ticks, projectSessions, votes, month, today]);
+  }), [problems, ticks, projectSessions, today]);
 
   return (
     <div style={{ marginTop: 18 }}>
@@ -98,23 +77,8 @@ export default function BoardStatsScreen({
         {`${count(problems.length, 'problem')} · ${count(climberCount, 'climber')}`}
       </p>
 
-      <MonthOrAllTime month={month} allTime={allTime} onChange={setAllTime} />
-      <Section
-        title={allTime ? 'All time crew board' : `${monthName(month)} crew board`}
-        note={allTime ? 'problems still on the board' : `resets ${formatShortDate(`${nextMonth(month)}-01`)}`}
-      >
-        {allTime && stats.everyone.length > 0 ? <CrewBoard rows={stats.everyone} columns={ALL_TIME_COLUMNS} />
-        : allTime ? <p style={{ margin: 0, padding: '10px 0', fontSize: 13, color: muted }}>No sends yet</p>
-        : stats.crew.length > 0 ? <CrewBoard rows={stats.crew} columns={MONTH_COLUMNS} /> : (
-          <div style={{ padding: '10px 0', fontSize: 13, color: muted }}>
-            <p style={{ margin: 0 }}>{`No sends yet in ${monthName(month)}`}</p>
-            {stats.lastMonthTop && (
-              <p style={{ margin: '4px 0 0' }}>
-                {`Last month: ${stats.lastMonthTop.name} ticked the most new problems (${stats.lastMonthTop.newTicks})`}
-              </p>
-            )}
-          </div>
-        )}
+      <Section title="Crew board" note="all time">
+        {stats.crew.length > 0 ? <CrewBoard rows={stats.crew} /> : <p style={{ margin: 0, padding: '10px 0', fontSize: 13, color: muted }}>No sends yet</p>}
       </Section>
 
       {stats.fas.length > 0 && (
@@ -126,17 +90,6 @@ export default function BoardStatsScreen({
             <b style={{ color: '#EDEAE3' }}>Most FAs</b>
             {stats.tally.map((t) => <span key={t.name}>{t.name} <b style={{ color: '#EDEAE3' }}>{t.count}</b></span>)}
           </div>
-        </Section>
-      )}
-
-      {stats.classics.length > 0 && (
-        <Section title="Classics" note="4★ and up · longest since a send">
-          {stats.classics.map((p, i) => (
-            <ProblemRow
-              key={p.id} problem={p} first={i === 0} onOpen={onOpenProblem} meta={daysAgoLabel(p.daysAgo)}
-              extra={<span aria-label={`${p.legacy ? p.rating : p.rating.toFixed(1)} stars`} style={{ color: '#C9A227', fontSize: 11, whiteSpace: 'nowrap' }}>{`★ ${p.legacy ? p.rating : p.rating.toFixed(1)}`}</span>}
-            />
-          ))}
         </Section>
       )}
 

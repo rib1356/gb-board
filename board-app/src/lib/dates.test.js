@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { localDate, addDays, daysBetween, weekStartOf, monthOf, previousMonth, nextMonth, monthName } from './dates';
+import { localDate, addDays, daysBetween, weekStartOf, monthOf } from './dates';
 
 describe('localDate', () => {
   it("uses the phone's calendar date, not UTC's", () => {
@@ -28,14 +28,7 @@ describe('weekStartOf', () => {
 });
 
 describe('months', () => {
-  it('steps back and forward, across a year end too', () => {
+  it('takes the month from a date', () => {
     expect(monthOf('2026-10-21')).toBe('2026-10');
-    expect(previousMonth('2026-11')).toBe('2026-10');
-    expect(previousMonth('2026-01')).toBe('2025-12');
-    expect(nextMonth('2026-12')).toBe('2027-01');
-  });
-
-  it('names a month', () => {
-    expect(monthName('2026-11')).toBe('November');
   });
 });
