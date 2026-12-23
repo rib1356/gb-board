@@ -25,7 +25,7 @@ export function warpImageData(src, Hinv, outWidth, outHeight) {
 
 // Fetched rather than loaded with <img crossOrigin>: a browser that already
 // cached the image without CORS headers would refuse it to a canvas.
-async function loadBitmap(url) {
+export async function loadBitmap(url) {
   const res = await fetch(url, { cache: 'no-store' });
   if (!res.ok) throw new Error(`Could not load ${url} (${res.status})`);
   return createImageBitmap(await res.blob());
@@ -52,7 +52,7 @@ function photoSize(url) {
 
 // A zero-size canvas lets iOS Safari give its memory back straight away,
 // rather than whenever it next collects garbage -- this runs once per problem.
-const free = (canvas) => {
+export const free = (canvas) => {
   canvas.width = 0;
   canvas.height = 0;
 };

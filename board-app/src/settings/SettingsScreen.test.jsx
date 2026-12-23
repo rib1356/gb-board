@@ -1,10 +1,12 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, within, waitFor } from '@testing-library/react';
 import SettingsScreen from './SettingsScreen';
+import { HOLD_COLORS, USUAL_HOLDS } from '../lib/holdStyle';
 
 function renderSettings(props = {}) {
   const all = {
     colours: { accent: 'orange', background: 'charcoal' }, onColours: vi.fn(), onResetColours: vi.fn(),
+    holdLook: USUAL_HOLDS, onHoldLook: vi.fn(), onResetHoldLook: vi.fn(), photoUrl: 'photo.jpg',
     unlocked: false, onUnlock: vi.fn(), boardName: 'THE BOARD', onRename: vi.fn().mockResolvedValue(),
     hasPhoto: true, uploading: false, onPhotoUpload: vi.fn(), onVolumes: vi.fn(),
     moveCount: 0, hasMoved: false, onMoveProblems: vi.fn(), onSignOut: vi.fn(),
@@ -38,6 +40,30 @@ describe('SettingsScreen', () => {
   it("has nothing to put back while you're on the board's colours", () => {
     renderSettings();
     expect(screen.queryByRole('button', { name: "Back to the board's colours" })).not.toBeInTheDocument();
+  });
+
+  it('picks a colour for one hold type at a time', () => {
+    const { onHoldLook } = renderSettings();
+    fireEvent.click(within(screen.getByRole('group', { name: 'Start colour' })).getByRole('button', { name: 'Pink' }));
+    expect(onHoldLook).toHaveBeenLastCalledWith({ ...USUAL_HOLDS, colours: { ...HOLD_COLORS, start: '#FF4FB0' } });
+    fireEvent.click(screen.getByRole('button', { name: 'finish' }));
+    fireEvent.click(within(screen.getByRole('group', { name: 'Finish colour' })).getByRole('button', { name: 'Red' }));
+    expect(onHoldLook).toHaveBeenLastCalledWith({ ...USUAL_HOLDS, colours: { ...HOLD_COLORS, finish: '#F02D3A' } });
+  });
+
+  it('sets how solid the highlights are and how dark the photo is', () => {
+    const { onHoldLook } = renderSettings();
+    fireEvent.change(screen.getByRole('slider', { name: 'Highlight strength' }), { target: { value: '90' } });
+    expect(onHoldLook).toHaveBeenLastCalledWith({ ...USUAL_HOLDS, strength: 90 });
+    fireEvent.change(screen.getByRole('slider', { name: 'Darken the photo' }), { target: { value: '40' } });
+    expect(onHoldLook).toHaveBeenLastCalledWith({ ...USUAL_HOLDS, dim: 40 });
+    expect(screen.queryByRole('button', { name: 'Back to the usual holds' })).not.toBeInTheDocument();
+  });
+
+  it('puts the holds back to the usual look', () => {
+    const { onResetHoldLook } = renderSettings({ holdLook: { ...USUAL_HOLDS, dim: 40 } });
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the usual holds' }));
+    expect(onResetHoldLook).toHaveBeenCalled();
   });
 
   it('keeps board setup behind the password', () => {

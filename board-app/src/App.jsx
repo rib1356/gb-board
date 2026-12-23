@@ -2,6 +2,7 @@ import { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { Camera, Plus, ChevronLeft, Check, Trash2, CircleDot, Loader2, Star, Pencil, CheckCircle2, Menu, RefreshCw, StarHalf, Trophy, Zap, Search, X } from 'lucide-react';
 import { BOARD_OWNER, INJURY_LOG } from './lib/boardConfig';
 import { boardTitle, nameToSave } from './lib/boardName';
+import { HOLD_COLORS, USUAL_HOLDS, loadHoldStyle, saveHoldStyle } from './lib/holdStyle';
 import { applyColours, loadColours, resetColours, saveColours } from './lib/colours';
 import { getOrCreateBoard, listProblems, uploadBoardPhoto, uploadProblemMask, createProblem, deleteProblem, updateProblem, setProblemGrade, restoreProblem, listTicks, listBoardTicks, listBoardVotes, listBoardProjectSessions, addProjectSession, removeProjectSession, saveVote, createTick, deleteTick, listClimbers, createClimber, listWarmupSessions, saveWarmup, saveVolumes, saveBoardName, createWarmupSession, deleteWarmupSession, uploadMaskFile, moveProblem, saveAlignments, listHolds, addHold, deleteHold, listPhotoProblems } from './lib/board';
 import { outlinesForSavedHolds, splitOutline } from './lib/holdMap';
@@ -19,6 +20,7 @@ import { countedVotes, starSummary, gradeVoteCounts, gradeChoices, gradeVoteLabe
 import VotePicker from './votes/VotePicker';
 import { inputStyle, sectionHeading, formatShortDate, projectBlue } from './ui';
 import { firstAscents } from './lib/boardStats';
+import HoldHighlight from './HoldHighlight';
 import { ChalkRing, FaceShape, PinnedFace, VolumeMarks } from './HoldOverlays';
 import { isPinned, faceListLines, setFace, facesOnPhoto, faceHold, upgradeVolumes } from './lib/volumes';
 import { usePullToRefresh, PULL_THRESHOLD } from './usePullToRefresh';
@@ -78,27 +80,9 @@ const loadPhotoAspect = (url) => new Promise((resolve, reject) => {
 // isn't worked out again on every render.
 const NO_OUTLINES = [];
 
-const HOLD_COLORS = {
-  start: '#2E6B3E',
-  hold: '#22C7C0',
-  foot: '#9B5DE5',
-  finish: '#D9552B',
-};
-
 // Tap hit radius (as a fraction of the photo's displayed size) for
 // a hold that's still showing as a circle marker rather than a real mask.
 const HOLD_HIT_RADIUS_PX = 22;
-
-function HoldHighlight({ src }) {
-  return (
-    <img
-      data-testid="hold-highlight"
-      src={src}
-      alt=""
-      style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }}
-    />
-  );
-}
 
 const fontImport = `
   @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap');
@@ -161,6 +145,11 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const tweaks = useTweaks();
   const [colours, setColours] = useState(loadColours);
+  const [holdLook, setHoldLook] = useState(loadHoldStyle);
+  // For the highlight set-up, which shouldn't start again when the look changes.
+  const holdLookRef = useRef(holdLook);
+  useEffect(() => { holdLookRef.current = holdLook; }, [holdLook]);
+  const changeHoldLook = (next) => { saveHoldStyle(next); setHoldLook(next); };
   useLayoutEffect(() => applyColours(colours), [colours]);
   const title = boardTitle(board);
   // Also the name a phone suggests when you add the app to its home screen.
@@ -347,7 +336,7 @@ export default function App() {
             mod.maskAtPoint(seg, emb, h.x, h.y)
               .then((mask) => {
                 if (cancelled) return;
-                const maskUrl = mod.maskToDataUrl(mask, HOLD_COLORS[h.type]);
+                const maskUrl = mod.maskToDataUrl(mask, holdLookRef.current.colours[h.type], holdLookRef.current.strength / 100);
                 setDraftHolds((cur) => cur.map((hh) => (hh._key === h._key ? { ...hh, _mask: mask, _maskUrl: maskUrl } : hh)));
               })
               .catch((err) => console.error('Highlight decode failed for this hold:', err));
@@ -584,7 +573,7 @@ export default function App() {
     if (segmenter && embedding && segmentModule) {
       segmentModule.maskAtPoint(segmenter, embedding, point.x, point.y)
         .then((mask) => {
-          const maskUrl = segmentModule.maskToDataUrl(mask, HOLD_COLORS[newHold.type]);
+          const maskUrl = segmentModule.maskToDataUrl(mask, holdLook.colours[newHold.type], holdLook.strength / 100);
           setDraftHolds((prev) => prev.map((h) => (h._key === newHold._key ? { ...h, _mask: mask, _maskUrl: maskUrl } : h)));
         })
         .catch((err) => {
@@ -1481,22 +1470,26 @@ export default function App() {
               <span style={{ fontSize: 13.5 }}>No board photo yet</span>
             </div>
           )}
+          {/* Only behind a set problem: setting one needs the board at its clearest. */}
+          {lockedProblem && displayPhotoUrl && holdLook.dim > 0 && (
+            <div data-testid="photo-dim" style={{ position: 'absolute', inset: 0, background: '#000', opacity: holdLook.dim / 100, pointerEvents: 'none' }} />
+          )}
           {/* Faces go underneath, so a bolt-on highlighted on top of a face stays visible. */}
           {displayHolds.map((h, i) => (
-            h.face && !isPinned(h.face) ? <FaceShape key={`face-${i}`} points={h.face.points} color={HOLD_COLORS[h.type]} /> : null
+            h.face && !isPinned(h.face) ? <FaceShape key={`face-${i}`} points={h.face.points} color={holdLook.colours[h.type]} fillOpacity={holdLook.strength / 100} /> : null
           ))}
           {lockedMaskUrl ? (
-            <HoldHighlight src={lockedMaskUrl} />
+            <HoldHighlight src={lockedMaskUrl} look={holdLook} />
           ) : (
             displayHolds.map((h, i) => (
               h.face ? null : h._maskUrl ? (
                 <HoldHighlight key={i} src={h._maskUrl} />
               ) : (
-                <ChalkRing key={i} x={h.x} y={h.y} color={HOLD_COLORS[h.type]} label={h.type === 'hold' ? String(i + 1) : ''} />
+                <ChalkRing key={i} x={h.x} y={h.y} color={holdLook.colours[h.type]} label={h.type === 'hold' ? String(i + 1) : ''} />
               )
             ))
           )}
-          {displayHolds.map((h, i) => <PinnedFace key={`pin-${i}`} hold={h} color={HOLD_COLORS[h.type]} volumes={volumes} />)}
+          {displayHolds.map((h, i) => <PinnedFace key={`pin-${i}`} hold={h} color={holdLook.colours[h.type]} volumes={volumes} />)}
           {view === 'volumes' && <VolumeMarks volumes={volumes} photoUrl={board?.photo_url} marking={marking} />}
           {view === 'new' && peekOld && fixProblem && moveH && (
             <OldProblem photoUrl={fixBefore.photo_url} maskUrl={fixBefore.mask_url} holds={fixBefore.holds} H={moveH} size={peekSize} colors={HOLD_COLORS} />
@@ -1569,13 +1562,13 @@ export default function App() {
                   {['start', 'hold', 'foot', 'finish'].map((t) => (
                     <button key={t} onClick={() => setPlaceType(t)} style={{
                       flex: 1, padding: '9px 0', borderRadius: 8, fontSize: 12.5, fontWeight: 700, textTransform: 'uppercase',
-                      letterSpacing: 0.5, border: `1.5px solid ${HOLD_COLORS[t]}`,
-                      background: placeType === t ? HOLD_COLORS[t] : 'transparent',
-                      color: placeType === t ? '#17181A' : HOLD_COLORS[t], cursor: 'pointer',
+                      letterSpacing: 0.5, border: `1.5px solid ${holdLook.colours[t]}`,
+                      background: placeType === t ? holdLook.colours[t] : 'transparent',
+                      color: placeType === t ? '#17181A' : holdLook.colours[t], cursor: 'pointer',
                     }}>{t}</button>
                   ))}
                 </div>
-                <FaceButtons rows={faceRows} holds={draftHolds} volumes={volumes} colors={HOLD_COLORS} onTap={handleFaceTap} />
+                <FaceButtons rows={faceRows} holds={draftHolds} volumes={volumes} colors={holdLook.colours} onTap={handleFaceTap} />
                 <p style={{ fontSize: 12.5, color: '#8b8d91', marginTop: -6, marginBottom: 16 }}>
                   Pick a hold type, then tap the board photo above to place one — tap a placed hold to remove it.
                 </p>
@@ -2029,6 +2022,10 @@ export default function App() {
             colours={colours}
             onColours={(next) => { saveColours(next); setColours(next); }}
             onResetColours={() => setColours(resetColours())}
+            holdLook={holdLook}
+            onHoldLook={changeHoldLook}
+            onResetHoldLook={() => changeHoldLook(USUAL_HOLDS)}
+            photoUrl={board?.photo_url}
             unlocked={tweaks.status === 'signed-in'}
             onUnlock={() => setUnlocking(true)}
             boardName={board ? title : null}

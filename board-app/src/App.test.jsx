@@ -58,6 +58,7 @@ vi.mock('./lib/tweaks', () => ({
   deleteCheckin: vi.fn(),
   isSignedOutError: (e) => e?.code === '42501' || e?.code === 'PGRST301' || e?.code === 'PGRST303' || e?.status === 401,
 }));
+vi.mock('./lib/recolourImage', () => ({ recolourImage: vi.fn() }));
 vi.mock('./lib/segment', () => ({
   loadSegmenter: vi.fn(),
   computeEmbedding: vi.fn(),
@@ -75,6 +76,7 @@ vi.mock('./lib/holdMap', async (importOriginal) => {
 import { getOrCreateBoard, listProblems, uploadBoardPhoto, uploadProblemMask, uploadMaskFile, moveProblem, saveAlignments, createProblem, deleteProblem, updateProblem, setProblemGrade, restoreProblem, listTicks, listBoardTicks, listBoardVotes, listBoardProjectSessions, addProjectSession, removeProjectSession, saveVote, createTick, deleteTick, listClimbers, createClimber, saveWarmup, saveVolumes, saveBoardName, listWarmupSessions, createWarmupSession, deleteWarmupSession, listHolds, addHold, deleteHold, listPhotoProblems } from './lib/board';
 import { resizeFileToBlob } from './lib/image';
 import { warpMaskBlob } from './lib/warpImage';
+import { recolourImage } from './lib/recolourImage';
 import { loadSegmenter, computeEmbedding, maskAtPoint, maskToDataUrl, compositeMaskBlob } from './lib/segment';
 import { getTweaksSession, signInToTweaks, signOutOfTweaks, listInjuries, listCheckins, createInjury, updateInjury, createCheckin } from './lib/tweaks';
 import { LONG_PRESS_MS } from './tweaks/useLongPress';
@@ -474,6 +476,22 @@ describe('App (hold highlighting)', () => {
     const highlight = await screen.findByTestId('hold-highlight');
     expect(highlight).toHaveAttribute('src', 'https://cdn.example/board-photos/masks/p1.png');
     expect(screen.queryByTestId('hold-marker')).not.toBeInTheDocument();
+  });
+
+  it("shows a set problem in your own hold look, on a darker photo", async () => {
+    localStorage.setItem('board-app:holds', JSON.stringify({
+      colours: { start: '#FF4FB0', hold: '#22C7C0', foot: '#9B5DE5', finish: '#D9552B' }, strength: 65, dim: 40,
+    }));
+    recolourImage.mockResolvedValue('blob:mine');
+    URL.revokeObjectURL = vi.fn();
+    listProblems.mockResolvedValue([
+      { id: 'p1', name: 'Gaston Traverse', grade: 'V5', setter: 'Rob', notes: '', photo_url: 'https://cdn.example/b.jpg', holds: [{ x: 0.5, y: 0.5, type: 'start' }], mask_url: 'https://cdn.example/p1.png' },
+    ]);
+    render(<App />);
+    await userEvent.setup().click(await screen.findByText('Gaston Traverse'));
+    expect(await screen.findByTestId('hold-highlight')).toHaveAttribute('src', 'blob:mine');
+    expect(screen.getByTestId('photo-dim')).toHaveStyle({ opacity: '0.4' });
+    localStorage.removeItem('board-app:holds');
   });
 
   it('shows a loading indicator while highlight mode is preparing, then hides it once ready', async () => {
@@ -1622,7 +1640,7 @@ describe('App (settings)', () => {
     const { unmount } = render(<App />);
     expect(colour('--accent')).toBe('#D9552B');
     await openSettings(user);
-    await user.click(screen.getByRole('button', { name: 'Lime' }));
+    await user.click(within(screen.getByRole('group', { name: 'Main colour' })).getByRole('button', { name: 'Lime' }));
     await user.click(screen.getByRole('button', { name: 'Navy' }));
     expect(colour('--accent')).toBe('#B5D33D');
     expect(colour('--bg')).toBe('#111827');

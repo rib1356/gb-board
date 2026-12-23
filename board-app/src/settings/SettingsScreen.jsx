@@ -2,6 +2,8 @@ import { ArrowLeftRight, Camera, Loader2, Lock, Star, Triangle } from 'lucide-re
 import { ACCENTS, BACKGROUNDS, BOARD_COLOURS } from '../lib/colours';
 import { gradeBadgeStyle, linkButton, sectionHeading } from '../ui';
 import BoardName from './BoardName';
+import HoldSettings from './HoldSettings';
+import Swatches from './Swatches';
 
 const setupButton = {
   display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
@@ -10,35 +12,10 @@ const setupButton = {
 };
 const note = { fontSize: 12.5, color: '#8b8d91', margin: '8px 0 0' };
 
-// One row of colours to tap, with the picked one's name beside the heading.
-function Swatches({ label, options, value, columns, onPick, children }) {
-  return (
-    <div role="group" aria-label={label} style={{ marginBottom: 18 }}>
-      <p style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14.5, margin: '0 0 8px' }}>
-        {label}
-        <span style={{ color: '#8b8d91' }}>{options.find((o) => o.id === value)?.name}</span>
-      </p>
-      <div style={{ display: 'grid', gridTemplateColumns: `repeat(${columns}, 1fr)`, gap: '8px 10px' }}>
-        {options.map((o) => (
-          <button
-            key={o.id}
-            onClick={() => onPick(o.id)}
-            aria-label={o.name}
-            aria-pressed={o.id === value}
-            style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: 48, padding: 0, background: 'none', border: 'none', cursor: 'pointer' }}
-          >
-            {children(o, o.id === value)}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 // Colours for anyone, kept on their own device, then the board's own setup
 // behind the password.
 export default function SettingsScreen({
-  colours, onColours, onResetColours, unlocked, onUnlock, boardName, onRename,
+  colours, onColours, onResetColours, holdLook, onHoldLook, onResetHoldLook, photoUrl, unlocked, onUnlock, boardName, onRename,
   hasPhoto, uploading, onPhotoUpload, onVolumes, moveCount = 0, hasMoved = false, onMoveProblems, onSignOut,
 }) {
   const changed = colours.accent !== BOARD_COLOURS.accent || colours.background !== BOARD_COLOURS.background;
@@ -82,6 +59,8 @@ export default function SettingsScreen({
       {changed && (
         <button onClick={onResetColours} style={{ ...linkButton, fontSize: 13.5, marginTop: 10 }}>{"Back to the board's colours"}</button>
       )}
+
+      <HoldSettings look={holdLook} photoUrl={photoUrl} onChange={onHoldLook} onReset={onResetHoldLook} />
 
       <h2 style={{ ...sectionHeading, marginTop: 32 }}>Board setup</h2>
       {unlocked ? (
