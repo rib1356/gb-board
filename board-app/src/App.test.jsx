@@ -809,6 +809,45 @@ describe('App (list sort and unsent filter)', () => {
   });
 });
 
+describe('App (grade filter)', () => {
+  const at = (id, name, grade, extra) => ({ id, name, grade, setter: 'Rob', notes: '', holds: [], send_count: 0, ...extra });
+
+  it('filters by grade, keeps it when you come back from a problem, and clears', async () => {
+    listProblems.mockResolvedValue([at('p1', 'Slab', 'V3'), at('p2', 'Roof', 'V5'), at('p3', 'Fresh One', '')]);
+    render(<App />);
+    const user = userEvent.setup();
+    await screen.findByText('Slab');
+    expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Grades: all' }));
+    const picker = within(screen.getByRole('group', { name: 'Pick grades' }));
+    expect(picker.getAllByRole('button').map((b) => b.textContent)).toEqual(['V3', 'V5', 'None']);
+    await user.click(picker.getByRole('button', { name: 'V5' }));
+    expect(screen.getByRole('heading', { name: 'Problems (1)' })).toBeInTheDocument();
+    expect(screen.queryByText('Slab')).not.toBeInTheDocument();
+
+    await user.click(screen.getByText('Roof'));
+    await user.click(await screen.findByRole('button', { name: 'Board' }));
+    expect(screen.getByRole('button', { name: 'Grades: V5' })).toBeInTheDocument();
+    expect(screen.queryByText('Slab')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Search' }));
+    await user.keyboard('nope'); // it takes the focus
+    expect(screen.getByText('No problems match your filters')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByText('Slab')).toBeInTheDocument();
+    expect(screen.getByText('Fresh One')).toBeInTheDocument();
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
+  });
+
+  it('sorts by the best rated', async () => {
+    listProblems.mockResolvedValue([at('p1', 'Two Star', 'V3', { rating: 2 }), at('p2', 'Unrated', 'V3'), at('p3', 'Five Star', 'V3', { rating: 5 })]);
+    render(<App />);
+    await userEvent.setup().selectOptions(await screen.findByLabelText('Sort problems'), 'Top rated');
+    expect(screen.getAllByText(/^(Two Star|Unrated|Five Star)$/).map((e) => e.textContent)).toEqual(['Five Star', 'Two Star', 'Unrated']);
+  });
+});
+
 describe('App (unsent by the current climber)', () => {
   const GASTON = { id: 'p1', name: 'Gaston Traverse', grade: 'V5', setter: 'Rob', notes: '', holds: [], send_count: 1, last_sent_on: '2026-09-01' };
   const CRIMPY = { id: 'p2', name: 'Crimpy Corner', grade: 'V3', setter: 'Rob', notes: '', holds: [], send_count: 1, last_sent_on: '2026-09-02' };
@@ -4180,12 +4219,14 @@ describe('App (search)', () => {
     { id: 'p3', name: 'Crimp Ladder', grade: 'V3', setter: 'Sam', notes: '', holds: [], send_count: 0 },
   ];
   const searchBox = () => screen.getByRole('searchbox', { name: 'Search problems' });
+  const openSearch = () => fireEvent.click(screen.getByRole('button', { name: 'Search' }));
 
   it('filters the list as you type and clears with the ✕', async () => {
     listProblems.mockResolvedValue(SEARCH_PROBLEMS);
     render(<App />);
     const user = userEvent.setup();
     await screen.findByText('Jug Haul');
+    openSearch();
 
     await user.type(searchBox(), 'crimp');
     expect(screen.getByText('Crimpy Traverse')).toBeInTheDocument();
@@ -4204,6 +4245,7 @@ describe('App (search)', () => {
     render(<App />);
     const user = userEvent.setup();
     await screen.findByText('Jug Haul');
+    openSearch();
 
     await user.click(screen.getByRole('button', { name: 'Unsent' }));
     await user.type(searchBox(), 'traverse');
@@ -4217,12 +4259,13 @@ describe('App (search)', () => {
     render(<App />);
     const user = userEvent.setup();
     await screen.findByText('Jug Haul');
+    openSearch();
 
     await user.type(searchBox(), 'zzz');
     expect(screen.getByText('No problems match ‘zzz’')).toBeInTheDocument();
   });
 
-  it('clears the search after saving a new problem, so it shows in the list', async () => {
+  it('clears the filters after saving a new problem, so it shows in the list', async () => {
     getOrCreateBoard.mockResolvedValue({ id: 'b1', name: 'Home Board', photo_url: 'https://cdn.example/b1.jpg' });
     listProblems.mockResolvedValue(SEARCH_PROBLEMS);
     createProblem.mockResolvedValue({
@@ -4231,8 +4274,11 @@ describe('App (search)', () => {
     render(<App />);
     const user = userEvent.setup();
     await screen.findByText('Jug Haul');
+    openSearch();
 
     await user.type(searchBox(), 'crimp');
+    await user.click(screen.getByRole('button', { name: 'Grades: all' }));
+    await user.click(screen.getByRole('button', { name: 'V5' }));
     await user.click(screen.getByText('New problem'));
     const photo = await screen.findByAltText('Climbing board');
     vi.spyOn(photo.parentElement, 'getBoundingClientRect').mockReturnValue({
@@ -4243,13 +4289,15 @@ describe('App (search)', () => {
     await user.click(screen.getByText('Save problem'));
 
     expect(await screen.findByText('Pinch Party')).toBeInTheDocument();
-    expect(searchBox()).toHaveValue('');
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
+    expect(screen.getByText('Jug Haul')).toBeInTheDocument();
   });
 
   it('turns off autocorrect, so slang names are searched as typed', async () => {
     listProblems.mockResolvedValue(SEARCH_PROBLEMS);
     render(<App />);
     await screen.findByText('Jug Haul');
+    openSearch();
 
     expect(searchBox()).toHaveAttribute('autocorrect', 'off');
     expect(searchBox()).toHaveAttribute('autocapitalize', 'none');
@@ -4261,6 +4309,7 @@ describe('App (search)', () => {
     render(<App />);
     const user = userEvent.setup();
     await screen.findByText('Jug Haul');
+    openSearch();
 
     await user.type(searchBox(), 'jug');
     await user.click(screen.getByText('Jug Haul'));
@@ -4275,6 +4324,7 @@ describe('App (search)', () => {
     render(<App />);
     const user = userEvent.setup();
     await screen.findByText('Jug Haul');
+    openSearch();
 
     await user.click(searchBox());
     await user.type(searchBox(), 'jug{Enter}');
@@ -4282,6 +4332,20 @@ describe('App (search)', () => {
     expect(searchBox()).toHaveValue('jug');
     expect(screen.getByText('Jug Haul')).toBeInTheDocument();
     expect(screen.queryByText('Crimp Ladder')).not.toBeInTheDocument();
+  });
+
+  it('clears the search when you put the box away', async () => {
+    listProblems.mockResolvedValue(SEARCH_PROBLEMS);
+    render(<App />);
+    const user = userEvent.setup();
+    await screen.findByText('Jug Haul');
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
+
+    openSearch();
+    await user.type(searchBox(), 'crimp');
+    await user.click(screen.getByRole('button', { name: 'Search' }));
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
+    expect(screen.getByText('Jug Haul')).toBeInTheDocument();
   });
 
   it('has no search box when there are no problems', async () => {
