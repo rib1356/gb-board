@@ -1673,6 +1673,12 @@ export default function App() {
                 today={projectToday}
               />
             )}
+            {/* Where Your projects ends: the cards look alike, so the list needs its own start. */}
+            {myProjects.active.length + myProjects.cold.length > 0 && (
+              <h2 style={{ ...sectionHeading, borderTop: '1px solid var(--line)', paddingTop: 18, marginBottom: 12 }}>
+                {`Problems (${visibleProblems.length})`}
+              </h2>
+            )}
             {problems.length === 0 && (
               <div style={{ textAlign: 'center', padding: '30px 10px', color: '#6d6f73' }}>
                 <CircleDot size={26} style={{ marginBottom: 8, opacity: 0.5 }} />

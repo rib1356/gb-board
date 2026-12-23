@@ -3884,6 +3884,20 @@ describe('App (projects)', () => {
     expect(rows[1]).toContain(`2 sessions · last ${dayLabel(daysAgo(2), today)}`);
   });
 
+  it('starts the main list under its own heading, only when your projects sit above it', async () => {
+    asRob();
+    listProblems.mockResolvedValue([HYPERBOLE, CRIMP_LORD]);
+    listBoardProjectSessions.mockResolvedValue([session('p1', 'Rob', daysAgo(3))]);
+    const { unmount } = render(<App />);
+    await yourProjects();
+    expect(screen.getByRole('heading', { name: 'Problems (2)' })).toBeInTheDocument();
+    unmount();
+    listBoardProjectSessions.mockResolvedValue([]);
+    render(<App />);
+    await screen.findByText('Hyperbole');
+    expect(screen.queryByRole('heading', { name: /^Problems/ })).not.toBeInTheDocument();
+  });
+
   it('keeps cold projects in a collapsed Gone cold section', async () => {
     asRob();
     listProblems.mockResolvedValue([HYPERBOLE, SLAB]);
