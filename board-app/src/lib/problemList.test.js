@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { sortAndFilterProblems, applySend, gradeOf, gradeLabel, matchesSearch } from './problemList';
+import { UNGRADED, gradeOptions, gradesLabel, sortAndFilterProblems, applySend, gradeOf, gradeLabel, matchesSearch } from './problemList';
 
 // Input order mirrors listProblems(): newest first.
 const PROBLEMS = [
@@ -129,5 +129,48 @@ describe('sortAndFilterProblems with a search', () => {
       { id: 'd', name: 'Crimp three', grade: 'V4', send_count: 0 },
     ];
     expect(ids(sortAndFilterProblems(list, { search: 'crimp', unsentOnly: true, sort: 'grade-asc' }))).toEqual(['d', 'a']);
+  });
+});
+
+describe('the grade filter', () => {
+  const list = [
+    { id: 'a', name: 'A', grade: 'V5', send_count: 0 }, { id: 'b', name: 'B', grade: 'V10', send_count: 1 },
+    { id: 'c', name: 'C', grade: '', send_count: 0 }, { id: 'd', name: 'D', grade: '', shownGrade: 'V5', gradeProvisional: true, send_count: 1 },
+  ];
+  const ids = (problems) => problems.map((p) => p.id);
+
+  it('offers the grades on the board, easiest first and ungraded last, plus any already picked', () => {
+    expect(gradeOptions(list)).toEqual(['V5', 'V10', UNGRADED]);
+    expect(gradeOptions(list, ['V7'])).toEqual(['V5', 'V7', 'V10', UNGRADED]);
+  });
+
+  it('keeps any picked grade, counting a voted grade, along with the other filters', () => {
+    expect(ids(sortAndFilterProblems(list, { grades: ['V5'] }))).toEqual(['a', 'd']);
+    expect(ids(sortAndFilterProblems(list, { grades: ['V10', UNGRADED] }))).toEqual(['b', 'c']);
+    expect(ids(sortAndFilterProblems(list, { grades: ['V5'], unsentOnly: true }))).toEqual(['a']);
+  });
+
+  it('names what is picked, briefly', () => {
+    expect(gradesLabel([])).toBe('');
+    expect(gradesLabel([UNGRADED])).toBe('No grade');
+    expect(gradesLabel(['V5', 'V4'])).toBe('V4, V5');
+    expect(gradesLabel(['V6', 'V4', 'V5'])).toBe('V4–V6');
+    expect(gradesLabel(['V1', 'V4', 'V5'])).toBe('3 grades');
+    expect(gradesLabel(['V5', UNGRADED])).toBe('2 grades');
+  });
+});
+
+describe('the other sorts', () => {
+  const list = [
+    { id: 'a', last_sent_on: null }, { id: 'b', last_sent_on: '2026-12-01' }, { id: 'c', last_sent_on: '2026-10-01' }, { id: 'd', last_sent_on: '2026-12-01' },
+  ];
+  const ids = (sort, extra) => sortAndFilterProblems(list, { sort, ...extra }).map((p) => p.id);
+
+  it('puts the best rated first, unrated last', () => {
+    expect(ids('top-rated', { stars: new Map([['a', null], ['b', 4], ['c', 4.5], ['d', 4]]) })).toEqual(['c', 'b', 'd', 'a']);
+  });
+
+  it('puts the longest since a send first, never sent last', () => {
+    expect(ids('not-lately')).toEqual(['c', 'b', 'd', 'a']);
   });
 });

@@ -1,5 +1,5 @@
 import { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import { Camera, Plus, ChevronLeft, Check, Trash2, CircleDot, Loader2, Star, Pencil, CheckCircle2, Menu, RefreshCw, StarHalf, Trophy, Zap, Search, X } from 'lucide-react';
+import { Camera, Plus, ChevronLeft, Check, Trash2, CircleDot, Loader2, Star, Pencil, CheckCircle2, Menu, RefreshCw, StarHalf, Trophy, Zap } from 'lucide-react';
 import { BOARD_OWNER, INJURY_LOG } from './lib/boardConfig';
 import { boardTitle, nameToSave } from './lib/boardName';
 import { HOLD_COLORS, USUAL_HOLDS, loadHoldStyle, saveHoldStyle } from './lib/holdStyle';
@@ -14,11 +14,11 @@ import { resizeFileToBlob } from './lib/image';
 import { pointFromClientCoords, validateDraft, holdAtPoint, cleanHold } from './lib/holds';
 import { photoStatus } from './lib/photoStatus';
 import { GRADES } from './lib/grades';
-import { SORTS, sortAndFilterProblems, applySend, gradeNumber, gradeOf, gradeLabel } from './lib/problemList';
+import { gradeOptions, sortAndFilterProblems, applySend, gradeNumber, gradeOf, gradeLabel } from './lib/problemList';
 import { sentProblemIds, firstSendIds } from './lib/sends';
 import { countedVotes, starSummary, gradeVoteCounts, gradeChoices, gradeVoteLabel, voteFor, replaceVote, withShownGrades, provisionalGrade } from './lib/votes';
 import VotePicker from './votes/VotePicker';
-import { inputStyle, sectionHeading, formatShortDate, projectBlue } from './ui';
+import { inputStyle, linkButton, sectionHeading, formatShortDate, projectBlue } from './ui';
 import { firstAscents, popularFrom } from './lib/boardStats';
 import HoldHighlight from './HoldHighlight';
 import { ChalkRing, FaceShape, PinnedFace, VolumeMarks } from './HoldOverlays';
@@ -53,6 +53,7 @@ import MainMenu from './menu/MainMenu';
 import ClimberSheet from './menu/ClimberSheet';
 import SettingsScreen from './settings/SettingsScreen';
 import FitTitle from './FitTitle';
+import ListControls from './list/ListControls';
 import { useLongPress } from './tweaks/useLongPress';
 import { todayISO } from './lib/warmup';
 import { localDate } from './lib/dates';
@@ -195,8 +196,10 @@ export default function App() {
   const [deletedProblem, setDeletedProblem] = useState(null);
   const [sort, setSort] = useState('newest');
   const [unsentOnly, setUnsentOnly] = useState(false);
+  const [grades, setGrades] = useState([]); // picked in the list's grade filter; none means all
   // Stays while you open a problem and come back; gone on reload.
   const [search, setSearch] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
   const [warmupFocusId, setWarmupFocusId] = useState(null);
   const [warmupSessions, setWarmupSessions] = useState([]);
   const [savingWarmup, setSavingWarmup] = useState(false);
@@ -468,6 +471,10 @@ export default function App() {
   // Problems with the grade they show: an ungraded one takes its votes'
   // provisional grade. Raw `problems` stays the source for edits and saves.
   const shownProblems = useMemo(() => withShownGrades(problems, counted), [problems, counted]);
+  const averageStars = useMemo(
+    () => new Map(problems.map((p) => [p.id, starSummary(p, counted)?.average ?? null])),
+    [problems, counted],
+  );
   const ownerBoardDays = useMemo(() => boardDays(boardTicks, BOARD_OWNER, projectSessions), [boardTicks, projectSessions]);
 
   // Added to the home screen, the app sits suspended in memory between visits,
@@ -799,8 +806,8 @@ export default function App() {
         }
 
         setProblems((prev) => [problem, ...prev]);
-        // An old search would hide the problem just saved.
-        setSearch('');
+        // Old filters could hide the problem just saved.
+        clearFilters();
       }
       rememberOutlines(draftHolds, fixing?.photoUrl || editingProblem?.photo_url || board.photo_url);
       // Otherwise the just-saved problem's holds keep overlaying the board
@@ -1312,8 +1319,10 @@ export default function App() {
   useEdgeSwipeBack(canGoBack && !sheetOpen, goBack, pageRef);
   // With nobody picked, Unsent falls back to unsent by anyone.
   const visibleProblems = sortAndFilterProblems(shownProblems, {
-    sort, unsentOnly, search, sentIds: currentClimber ? sentProblemIds(boardTicks, currentClimber.name) : null,
+    sort, unsentOnly, search, grades, stars: averageStars, sentIds: currentClimber ? sentProblemIds(boardTicks, currentClimber.name) : null,
   });
+  const filtering = unsentOnly || grades.length > 0 || search.trim() !== '';
+  const clearFilters = () => { setUnsentOnly(false); setGrades([]); setSearch(''); setSearchOpen(false); };
   // Projects are the picked climber's own; with nobody picked there are none.
   // Dated by the same clock as sends, so sessions to send always line up.
   const projectToday = todayISO();
@@ -1625,56 +1634,15 @@ export default function App() {
 
         {view === 'list' && (
           <div style={{ marginTop: 22 }}>
+            {/* For the list only -- Your projects below is a shortcut and stays whole. */}
             {problems.length > 0 && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-                <select aria-label="Sort problems" value={sort} onChange={(e) => setSort(e.target.value)} style={{ ...inputStyle, marginTop: 0, marginBottom: 0, width: 'auto' }}>
-                  {SORTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-                </select>
-                <button type="button" aria-pressed={unsentOnly} onClick={() => setUnsentOnly((prev) => !prev)} style={{
-                  background: unsentOnly ? 'var(--accent)' : 'transparent',
-                  border: `1px solid ${unsentOnly ? 'var(--accent)' : 'var(--line)'}`,
-                  color: unsentOnly ? '#17181A' : '#b8babd',
-                  borderRadius: 999, padding: '7px 12px', fontSize: 13, fontWeight: 600, cursor: 'pointer',
-                }}>Unsent</button>
-              </div>
+              <ListControls
+                search={search} onSearch={setSearch} searchOpen={searchOpen} onSearchOpen={setSearchOpen}
+                sort={sort} onSort={setSort}
+                gradeOptions={gradeOptions(shownProblems, grades)} grades={grades} onGrades={setGrades}
+                unsentOnly={unsentOnly} onUnsentOnly={setUnsentOnly}
+              />
             )}
-            {/* Filters the list only, like sort and Unsent -- Your projects
-                below is a shortcut and stays whole. */}
-            {problems.length > 0 && (
-              <div style={{ position: 'relative', marginBottom: 12 }}>
-                <Search size={16} color="#8b8d91" aria-hidden="true" style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
-                <input
-                  type="search"
-                  className="problem-search"
-                  enterKeyHint="search"
-                  // Every word has to match, so one "corrected" slang name
-                  // would empty the list.
-                  autoCorrect="off"
-                  autoCapitalize="none"
-                  autoComplete="off"
-                  spellCheck={false}
-                  aria-label="Search problems"
-                  placeholder="Search problems"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  // Search on the phone keyboard just puts it away; the list
-                  // is already filtered.
-                  onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
-                  // 16px: any smaller and iOS Safari zooms the page on focus.
-                  style={{ ...inputStyle, marginTop: 0, fontSize: 16, padding: '9px 38px 9px 36px', WebkitAppearance: 'none', appearance: 'none' }}
-                />
-                {search && (
-                  <button type="button" aria-label="Clear search" onClick={() => setSearch('')} style={{
-                    position: 'absolute', right: 4, top: '50%', transform: 'translateY(-50%)', width: 32, height: 32,
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    background: 'none', border: 'none', color: '#8b8d91', cursor: 'pointer', padding: 0,
-                  }}>
-                    <X size={16} />
-                  </button>
-                )}
-              </div>
-            )}
-            {/* Ignores the sort and Unsent: a shortcut, not a filter. */}
             {currentClimber && (
               <YourProjects
                 active={myProjects.active}
@@ -1687,11 +1655,18 @@ export default function App() {
                 today={projectToday}
               />
             )}
-            {/* Where Your projects ends: the cards look alike, so the list needs its own start. */}
-            {myProjects.active.length + myProjects.cold.length > 0 && (
-              <h2 style={{ ...sectionHeading, borderTop: '1px solid var(--line)', paddingTop: 18, marginBottom: 12 }}>
-                {`Problems (${visibleProblems.length})`}
-              </h2>
+            {/* Where Your projects ends: the cards look alike, so the list needs its
+                own start. Without projects it's only there to count and clear filters. */}
+            {problems.length > 0 && (filtering || myProjects.active.length + myProjects.cold.length > 0) && (
+              <div style={{
+                display: 'flex', justifyContent: 'space-between', alignItems: 'center', minHeight: 24, marginBottom: 8,
+                ...(myProjects.active.length + myProjects.cold.length > 0 && { borderTop: '1px solid var(--line)', paddingTop: 14 }),
+              }}>
+                <h2 style={{ ...sectionHeading, margin: 0 }}>{`Problems (${visibleProblems.length})`}</h2>
+                {filtering && (
+                  <button type="button" aria-label="Clear filters" onClick={clearFilters} style={{ ...linkButton, fontSize: 13.5, padding: '4px 0 4px 16px' }}>Clear</button>
+                )}
+              </div>
             )}
             {problems.length === 0 && (
               <div style={{ textAlign: 'center', padding: '30px 10px', color: '#6d6f73' }}>
@@ -1702,7 +1677,8 @@ export default function App() {
             {problems.length > 0 && visibleProblems.length === 0 && (
               <div style={{ textAlign: 'center', padding: '30px 10px', color: '#6d6f73' }}>
                 <p style={{ fontSize: 14, margin: 0 }}>
-                  {!search.trim() ? 'Nothing unsent — go set something new.'
+                  {grades.length > 0 ? 'No problems match your filters'
+                    : !search.trim() ? 'Nothing unsent — go set something new.'
                     // With Unsent on, a match may exist and just be sent.
                     : unsentOnly ? `No unsent problems match ‘${search.trim()}’`
                     : `No problems match ‘${search.trim()}’`}
