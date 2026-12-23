@@ -160,17 +160,11 @@ describe('the grade filter', () => {
   });
 });
 
-describe('the other sorts', () => {
-  const list = [
-    { id: 'a', last_sent_on: null }, { id: 'b', last_sent_on: '2026-12-01' }, { id: 'c', last_sent_on: '2026-10-01' }, { id: 'd', last_sent_on: '2026-12-01' },
-  ];
+describe('Top rated', () => {
+  const list = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }];
   const ids = (sort, extra) => sortAndFilterProblems(list, { sort, ...extra }).map((p) => p.id);
 
   it('puts the best rated first, unrated last', () => {
     expect(ids('top-rated', { stars: new Map([['a', null], ['b', 4], ['c', 4.5], ['d', 4]]) })).toEqual(['c', 'b', 'd', 'a']);
-  });
-
-  it('puts the longest since a send first, never sent last', () => {
-    expect(ids('not-lately')).toEqual(['c', 'b', 'd', 'a']);
   });
 });

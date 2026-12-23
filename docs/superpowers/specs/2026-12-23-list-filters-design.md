@@ -7,7 +7,7 @@ Anything that needs more room opens below the line only when tapped.
   again clears the search and puts the box away, so nothing is filtered out of
   sight. It matches name, setter or exact grade, as before.
 - **Sort:** Newest, Grade up, Grade down, Top rated (average stars, unrated
-  last), Neglected (longest since anyone sent it, never sent last).
+  last). No sort by last sent: Least climbed lately on Board stats covers it.
 - **Grade:** pick any number of the grades there are problems at, voted grades
   included, plus None for ungraded. The button names what's picked.
 - **Unsent:** unchanged, the picked climber's own.

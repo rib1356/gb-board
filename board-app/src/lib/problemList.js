@@ -3,7 +3,6 @@ export const SORTS = [
   { value: 'grade-asc', label: 'Grade ↑' },
   { value: 'grade-desc', label: 'Grade ↓' },
   { value: 'top-rated', label: 'Top rated' },
-  { value: 'not-lately', label: 'Neglected' },
 ];
 
 // 'V10' -> 10; anything ungraded or unparseable -> null.
@@ -61,12 +60,11 @@ export function gradesLabel(picked) {
 }
 
 // What each sort goes by, and which way. Problems with nothing to go by (no
-// grade, no stars, never sent) come last whichever way it runs.
+// grade, no stars) come last whichever way it runs.
 const SORT_BY = {
   'grade-asc': [(p) => gradeNumber(gradeOf(p)), 1],
   'grade-desc': [(p) => gradeNumber(gradeOf(p)), -1],
   'top-rated': [(p, stars) => stars.get(p.id) ?? null, -1],
-  'not-lately': [(p) => p.last_sent_on || null, 1],
 };
 
 // Input is expected newest-first (as listProblems returns it); Array.prototype.sort
