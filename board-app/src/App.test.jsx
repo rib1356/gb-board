@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act, within, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 vi.mock('./lib/board', () => ({
@@ -30,6 +30,7 @@ vi.mock('./lib/board', () => ({
   saveVolumes: vi.fn(),
   saveBoardName: vi.fn(),
   listWarmupSessions: vi.fn(),
+  listBoardWarmups: vi.fn(),
   createWarmupSession: vi.fn(),
   deleteWarmupSession: vi.fn(),
   listHolds: vi.fn(),
@@ -73,7 +74,7 @@ vi.mock('./lib/holdMap', async (importOriginal) => {
   return { ...real, mapSpots: vi.fn(real.mapSpots) };
 });
 
-import { getOrCreateBoard, listProblems, uploadBoardPhoto, uploadProblemMask, uploadMaskFile, moveProblem, saveAlignments, createProblem, deleteProblem, updateProblem, setProblemGrade, restoreProblem, listTicks, listBoardTicks, listBoardVotes, listBoardProjectSessions, addProjectSession, removeProjectSession, saveVote, createTick, deleteTick, listClimbers, createClimber, saveWarmup, saveVolumes, saveBoardName, listWarmupSessions, createWarmupSession, deleteWarmupSession, listHolds, addHold, deleteHold, listPhotoProblems } from './lib/board';
+import { getOrCreateBoard, listProblems, uploadBoardPhoto, uploadProblemMask, uploadMaskFile, moveProblem, saveAlignments, createProblem, deleteProblem, updateProblem, setProblemGrade, restoreProblem, listTicks, listBoardTicks, listBoardVotes, listBoardProjectSessions, addProjectSession, removeProjectSession, saveVote, createTick, deleteTick, listClimbers, createClimber, saveWarmup, saveVolumes, saveBoardName, listWarmupSessions, listBoardWarmups, createWarmupSession, deleteWarmupSession, listHolds, addHold, deleteHold, listPhotoProblems } from './lib/board';
 import { resizeFileToBlob } from './lib/image';
 import { warpMaskBlob } from './lib/warpImage';
 import { recolourImage } from './lib/recolourImage';
@@ -103,6 +104,7 @@ beforeEach(() => {
   removeProjectSession.mockResolvedValue(undefined);
   listClimbers.mockResolvedValue([]);
   listWarmupSessions.mockResolvedValue([]);
+  listBoardWarmups.mockResolvedValue([]);
   getTweaksSession.mockResolvedValue(null);
   listInjuries.mockResolvedValue([]);
   listCheckins.mockResolvedValue([]);
@@ -2020,6 +2022,32 @@ describe('App (board stats)', () => {
     expect(screen.queryByRole('heading', { name: 'Heatmap' })).not.toBeInTheDocument();
   });
 
+  it('switches the crew board to all time', async () => {
+    listBoardProjectSessions.mockResolvedValue([{ id: 's1', problem_id: 'p3', climber: 'Rob', worked_on: '2026-09-20' }]);
+    const user = await openStats();
+    await user.click(screen.getByRole('button', { name: 'All time' }));
+    expect(screen.getByRole('heading', { name: 'All time crew board' })).toBeInTheDocument();
+    const rows = within(screen.getByRole('table')).getAllByRole('row');
+    expect(rows.map((r) => r.textContent)).toEqual(['ClimberSessionsProblemsFlashesTop', 'Shawn221V5', 'Rob210V5']);
+    await user.click(screen.getByRole('button', { name: 'October' }));
+    expect(screen.getByRole('heading', { name: 'October crew board' })).toBeInTheDocument();
+  });
+
+  it('keeps warm-up sends out of Popular lately, and still shows it if the warm-ups fail to load', async () => {
+    const rows = async () => (await screen.findByRole('heading', { name: 'Popular lately' })).closest('section').textContent;
+    listBoardWarmups.mockResolvedValue([{ climbed_by: 'Shawn', done_on: '2026-10-08', sent_ids: ['p2'] }]);
+    render(<App />);
+    await fromMenu(userEvent.setup(), 'Board stats');
+    expect(await rows()).toMatch(/Gaston Traverse/);
+    expect(await rows()).not.toMatch(/Crimpy Corner/);
+    expect(listBoardWarmups).toHaveBeenCalledWith('b1', '2026-09-22');
+    cleanup();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    listBoardWarmups.mockRejectedValue(new Error('offline'));
+    await openStats();
+    expect(await rows()).toMatch(/Crimpy Corner/);
+  });
+
   it('shows the heatmap last, when problems are set on the current photo', async () => {
     getOrCreateBoard.mockResolvedValue({ ...BOARD, photo_url: 'photo-1' });
     listProblems.mockResolvedValue(PROBLEMS.map((p) => ({ ...p, photo_url: 'photo-1', holds: [{ x: 0.4, y: 0.4, type: 'hold' }] })));
@@ -2048,9 +2076,9 @@ describe('App (board stats)', () => {
   });
 
   it("ranks classics by the crew's average star vote, keeping the old rating where nobody has voted", async () => {
-    listBoardVotes.mockResolvedValue([{ id: 'v1', problem_id: 'p2', climber: 'Shawn', grade: null, stars: 3 }]);
+    listBoardVotes.mockResolvedValue([{ id: 'v1', problem_id: 'p2', climber: 'Shawn', grade: null, stars: 5 }]);
     await openStats();
-    expect(screen.getByRole('button', { name: /Crimpy Corner.*3\.0 stars/ })).toHaveTextContent('★ 3.0');
+    expect(screen.getByRole('button', { name: /Crimpy Corner.*5\.0 stars/ })).toHaveTextContent('★ 5.0');
     expect(screen.getByRole('button', { name: /Gaston Traverse.*5 stars/ })).toHaveTextContent('★ 5');
   });
 

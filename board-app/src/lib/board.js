@@ -363,6 +363,17 @@ export async function listWarmupSessions(boardId, climberName) {
   return data;
 }
 
+// Everyone's warm-ups since a date, for telling their sends from the rest.
+export async function listBoardWarmups(boardId, since) {
+  const { data, error } = await supabase
+    .from('warmup_sessions')
+    .select('climbed_by, done_on, sent_ids')
+    .eq('board_id', boardId)
+    .gte('done_on', since);
+  if (error) throw error;
+  return data;
+}
+
 export async function createWarmupSession(boardId, { doneOn, climbedBy, feel, problemIds, sentIds, notes }) {
   const { data, error } = await supabase
     .from('warmup_sessions')

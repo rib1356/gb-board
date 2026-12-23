@@ -164,16 +164,23 @@ Back returns here ("‹ Stats") at the same scroll position.
      bold, and ties are all bold.
    - Empty state: "No sends yet in November", plus "Last month: Shawn ticked
      the most new problems (20)" if last month had any.
+   - **All time** (added 2026-12-23): a switch above the table. Columns are
+     Climber · Sessions · Problems · Flashes · Top, for problems still on the
+     board. Problems counts each one once. Sessions are days with a send or a
+     day working a project. Sorted by Problems, then Sessions, then name.
 2. **Latest FAs** ("first to send")
    - The 5 most recent FAs: grade, name, "Rob · 20 Oct".
    - A **Most FAs** tally underneath: every climber with an FA, most first.
-3. **Classics** ("best rated, then most ascents")
-   - Rated problems, sorted by stars, then ascents (different climbers), then
-     name. Top 5.
-   - Each row shows grade, name, stars and "4 ascents".
-4. **Popular lately** ("last 30 days")
+3. **Classics** ("4★ and up · longest since a send") — changed 2026-12-23
+   - Sent problems averaging 4 stars or more, longest since anyone sent them
+     first, then by stars, then name. Top 5. Ranking by stars and ascents never
+     moved with a small crew; this turns over as people climb them.
+   - Each row shows grade, name, stars and "64 days ago".
+4. **Popular lately** ("last 30 days, not warm-ups") — changed 2026-12-23
    - Problems sorted by how many different climbers sent them in the last 30
      days, then by sends, then by the latest send. Top 5.
+   - Sends from a climber's saved warm-up that day don't count: they were 244 of
+     416 sends, and filled the list. If the warm-ups can't be loaded, they count.
    - Each row shows "3 climbers". The section is hidden if nothing was sent
      in that window.
 5. **No FA yet** ("9 open projects")
