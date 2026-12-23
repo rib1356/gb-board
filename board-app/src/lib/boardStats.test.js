@@ -1,37 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import {
-  boardUse, crewBoard, firstAscents, gradeSpread, setters, latestFAs, faTally, popularLately, openProjects, leastClimbedLately,
+  crewBoard, firstAscents, gradeSpread, setters, latestFAs, faTally, popularLately, openProjects, leastClimbedLately,
   daysAgoLabel, openLabel,
 } from './boardStats';
 
 const P = (id, name, grade, extra = {}) => ({ id, name, grade, setter: 'Rob', rating: null, created_at: '2026-09-01T12:00:00Z', ...extra });
 const T = (id, problemId, sentBy, sentOn, extra = {}) => ({
   id, problem_id: problemId, sent_by: sentBy, sent_on: sentOn, created_at: `${sentOn}T18:00:00Z`, flash: false, ...extra,
-});
-
-describe('boardUse', () => {
-  const worked = (on) => ({ problem_id: 'p1', climber: 'Rob', worked_on: on });
-
-  it('counts days with anyone on the board by week, quiet weeks and this one included', () => {
-    const ticks = [T('t1', 'p1', 'Rob', '2026-10-01'), T('t2', 'p1', 'Shawn', '2026-10-01'), T('t3', 'p1', null, '2026-10-04')];
-    expect(boardUse(ticks, [worked('2026-10-01'), worked('2026-10-13')], '2026-10-21')).toEqual({
-      days: 3,
-      weeks: [
-        { weekStart: '2026-09-28', days: 2 }, { weekStart: '2026-10-05', days: 0 },
-        { weekStart: '2026-10-12', days: 1 }, { weekStart: '2026-10-19', days: 0 },
-      ],
-    });
-  });
-
-  it('keeps to the latest weeks once there are a lot, but counts every day', () => {
-    const use = boardUse([T('t1', 'p1', 'Rob', '2025-01-01'), T('t2', 'p1', 'Rob', '2026-10-20')], [], '2026-10-21', 3);
-    expect(use.days).toBe(2);
-    expect(use.weeks.map((w) => w.weekStart)).toEqual(['2026-10-05', '2026-10-12', '2026-10-19']);
-  });
-
-  it('is empty before anyone has climbed', () => {
-    expect(boardUse([], [], '2026-10-21')).toEqual({ days: 0, weeks: [] });
-  });
 });
 
 describe('gradeSpread', () => {

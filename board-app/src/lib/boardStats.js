@@ -1,6 +1,6 @@
 import { gradeNumber, gradeOf } from './problemList';
 import { firstSendIds } from './sends';
-import { addDays, daysBetween, localDate, weekStartOf } from './dates';
+import { addDays, daysBetween, localDate } from './dates';
 
 // Board-wide numbers for the stats screen. Each takes the live problems and
 // all the board's sends; sends on problems no longer on the board are
@@ -57,22 +57,6 @@ export function crewBoard(problems, ticks, projectSessions) {
   return [...rows.values()]
     .map(({ name, days, sends, sent, flashes, top }) => ({ name, sessions: days.size, sends, problems: sent.size, flashes, top }))
     .sort((a, b) => b.problems - a.problems || b.sessions - a.sessions || a.name.localeCompare(b.name));
-}
-
-// Days anyone was on the board, by week, oldest first and quiet weeks included:
-// from the first one, or the last `limit` weeks once there are more than that.
-// A day counts for a send or for working a project, once however many climbed.
-export function boardUse(ticks, projectSessions, today, limit = 26) {
-  const days = new Set([...ticks.map((t) => t.sent_on), ...projectSessions.map((s) => s.worked_on)].filter((d) => d <= today));
-  if (days.size === 0) return { days: 0, weeks: [] };
-  const byWeek = new Map();
-  for (const d of days) byWeek.set(weekStartOf(d), (byWeek.get(weekStartOf(d)) || 0) + 1);
-  const thisWeek = weekStartOf(today);
-  const earliest = addDays(thisWeek, -7 * (limit - 1));
-  const first = [...byWeek.keys()].sort()[0];
-  const weeks = [];
-  for (let w = first > earliest ? first : earliest; w <= thisWeek; w = addDays(w, 7)) weeks.push({ weekStart: w, days: byWeek.get(w) || 0 });
-  return { days: days.size, weeks };
 }
 
 // Every grade from V0 to the hardest set, empty ones included, as the gaps are

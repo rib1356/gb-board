@@ -1,5 +1,4 @@
 // A small bar chart: one bar per item, its number on top and its label under.
-// `label` can be null, for columns too narrow to name every one.
 const HEIGHT = 64;
 
 export default function Columns({ items, summary }) {
@@ -13,7 +12,7 @@ export default function Columns({ items, summary }) {
             width: 'calc(100% - 3px)', maxWidth: 26, height: item.value > 0 ? Math.max(4, (item.value / max) * HEIGHT) : 1,
             background: item.value > 0 ? 'var(--accent)' : 'var(--line)', borderRadius: item.value > 0 ? '4px 4px 0 0' : 0,
           }} />
-          <span style={{ width: '100%', height: 16, marginTop: 4, fontSize: 10.5, lineHeight: '16px', color: '#8b8d91', whiteSpace: 'nowrap', textAlign: item.startsHere ? 'left' : 'center' }}>{item.label}</span>
+          <span style={{ width: '100%', height: 16, marginTop: 4, fontSize: 10.5, lineHeight: '16px', color: '#8b8d91', whiteSpace: 'nowrap', textAlign: 'center' }}>{item.label}</span>
         </div>
       ))}
     </div>

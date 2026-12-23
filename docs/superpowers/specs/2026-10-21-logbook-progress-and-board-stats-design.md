@@ -162,8 +162,6 @@ Back returns here ("‹ Stats") at the same scroll position.
    - Sorted by Problems, then Sessions, then name. The leader in each column is
      bold, and ties are all bold.
    Added 2026-12-23, between the other sections:
-   - **Board use**, after the crew board: a bar a week for days with anyone on
-     the board (a send, or working a project), quiet weeks included, latest 26.
    - **Grade spread**, after Least climbed lately: problems at each grade up to
      the hardest set, empty grades included.
    - **Setters**, after that: problems each person set. "Rob + Shawn" credits both.

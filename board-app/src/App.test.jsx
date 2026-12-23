@@ -2072,9 +2072,8 @@ describe('App (board stats)', () => {
     expect(screen.getByRole('heading', { name: 'Board stats' })).toBeInTheDocument();
   });
 
-  it('shows board use, the grade spread and who set what', async () => {
+  it('shows the grade spread and who set what', async () => {
     await openStats();
-    expect(screen.getByRole('img', { name: 'Days climbed each week: 28 Sept, 1; 5 Oct, 2; 12 Oct, 0; 19 Oct, 0' })).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Problems at each grade: V0, 0; V1, 0; V2, 0; V3, 1; V4, 0; V5, 1; V6, 1' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Setters' }).closest('section')).toHaveTextContent('Rob 2Shawn 1');
   });

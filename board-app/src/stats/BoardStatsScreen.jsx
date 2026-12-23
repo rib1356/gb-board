@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import {
   crewBoard, latestFAs, faTally, popularLately, openProjects, leastClimbedLately, daysAgoLabel, openLabel,
-  boardUse, gradeSpread, setters,
+  gradeSpread, setters,
 } from '../lib/boardStats';
 import { problemsOnPhoto } from '../lib/heatmap';
 import Columns from './Columns';
@@ -56,17 +56,6 @@ function CrewBoard({ rows }) {
   );
 }
 
-const startsMonth = ({ weekStart }) => Number(weekStart.slice(8)) <= 7;
-
-// Names a month under its first full week. The chart can open mid-month: that
-// one's named too, unless the next month's name is too close to fit.
-function weekColumns(weeks) {
-  return weeks.map((week, i) => {
-    const named = startsMonth(week) || (i === 0 && !weeks.slice(1, 3).some(startsMonth));
-    return { key: week.weekStart, value: week.days, startsHere: true, label: named ? formatShortDate(week.weekStart).split(' ')[1] : null };
-  });
-}
-
 const NO_SESSIONS = [];
 
 // `warmups` is null until they've loaded.
@@ -81,7 +70,6 @@ export default function BoardStatsScreen({
     tally: faTally(problems, ticks),
     open: openProjects(problems, ticks, today),
     dusty: leastClimbedLately(problems, ticks, today),
-    use: boardUse(ticks, projectSessions, today),
     spread: gradeSpread(problems),
     setters: setters(problems),
   }), [problems, ticks, projectSessions, today]);
@@ -96,15 +84,6 @@ export default function BoardStatsScreen({
       <Section title="Crew board" note="all time">
         {stats.crew.length > 0 ? <CrewBoard rows={stats.crew} /> : <p style={{ margin: 0, padding: '10px 0', fontSize: 13, color: muted }}>No sends yet</p>}
       </Section>
-
-      {stats.use.days > 0 && (
-        <Section title="Board use" note={`days climbed each week · ${stats.use.days} so far`}>
-          <Columns
-            items={weekColumns(stats.use.weeks)}
-            summary={`Days climbed each week: ${stats.use.weeks.map((w) => `${formatShortDate(w.weekStart)}, ${w.days}`).join('; ')}`}
-          />
-        </Section>
-      )}
 
       {stats.fas.length > 0 && (
         <Section title="Latest FAs" note="first to send">
