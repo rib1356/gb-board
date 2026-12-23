@@ -162,9 +162,10 @@ Back returns here ("‹ Stats") at the same scroll position.
    - Sorted by Problems, then Sessions, then name. The leader in each column is
      bold, and ties are all bold.
    Added 2026-12-23, between the other sections:
-   - **Grade spread**, after Least climbed lately: problems at each grade up to
-     the hardest set, empty grades included.
-   - **Setters**, after that: problems each person set. "Rob + Shawn" credits both.
+   - **Grade spread**, after the crew board: problems at each grade up to
+     the hardest set, empty grades included, then a grey bar
+     for ungraded ones.
+   - **Setters**, after Least climbed lately: problems each person set. "Rob + Shawn" credits both.
 2. **Latest FAs** ("first to send")
    - The 5 most recent FAs: grade, name, "Rob · 20 Oct".
    - A **Most FAs** tally underneath: every climber with an FA, most first.

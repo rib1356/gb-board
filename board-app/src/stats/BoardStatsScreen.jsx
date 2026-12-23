@@ -73,6 +73,8 @@ export default function BoardStatsScreen({
     spread: gradeSpread(problems),
     setters: setters(problems),
   }), [problems, ticks, projectSessions, today]);
+  const spread = stats.spread.grades.map((g) => ({ key: g.grade, value: g.count, label: g.grade }));
+  if (stats.spread.ungraded > 0) spread.push({ key: 'Ungraded', value: stats.spread.ungraded, label: 'None', plain: true });
 
   return (
     <div style={{ marginTop: 18 }}>
@@ -84,6 +86,12 @@ export default function BoardStatsScreen({
       <Section title="Crew board" note="all time">
         {stats.crew.length > 0 ? <CrewBoard rows={stats.crew} /> : <p style={{ margin: 0, padding: '10px 0', fontSize: 13, color: muted }}>No sends yet</p>}
       </Section>
+
+      {spread.length > 0 && (
+        <Section title="Grade spread" note="problems at each grade">
+          <Columns items={spread} summary={`Problems at each grade: ${spread.map((g) => `${g.key}, ${g.value}`).join('; ')}`} />
+        </Section>
+      )}
 
       {stats.fas.length > 0 && (
         <Section title="Latest FAs" note="first to send">
@@ -121,15 +129,6 @@ export default function BoardStatsScreen({
           {stats.dusty.map((p, i) => (
             <ProblemRow key={p.id} problem={p} first={i === 0} onOpen={onOpenProblem} meta={daysAgoLabel(p.daysAgo)} />
           ))}
-        </Section>
-      )}
-
-      {stats.spread.grades.length > 0 && (
-        <Section title="Grade spread" note={stats.spread.ungraded > 0 ? `problems at each grade · ${stats.spread.ungraded} ungraded` : 'problems at each grade'}>
-          <Columns
-            items={stats.spread.grades.map((g) => ({ key: g.grade, value: g.count, label: g.grade }))}
-            summary={`Problems at each grade: ${stats.spread.grades.map((g) => `${g.grade}, ${g.count}`).join('; ')}`}
-          />
         </Section>
       )}
 
