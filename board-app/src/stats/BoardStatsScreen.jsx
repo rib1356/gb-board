@@ -1,8 +1,10 @@
 import { useMemo } from 'react';
 import {
   crewBoard, latestFAs, faTally, popularLately, openProjects, leastClimbedLately, daysAgoLabel, openLabel,
+  boardUse, gradeSpread, setters,
 } from '../lib/boardStats';
 import { problemsOnPhoto } from '../lib/heatmap';
+import Columns from './Columns';
 import Heatmap from './Heatmap';
 import ProblemRow from './ProblemRow';
 import { formatShortDate, sectionHeading } from '../ui';
@@ -54,6 +56,17 @@ function CrewBoard({ rows }) {
   );
 }
 
+const startsMonth = ({ weekStart }) => Number(weekStart.slice(8)) <= 7;
+
+// Names a month under its first full week. The chart can open mid-month: that
+// one's named too, unless the next month's name is too close to fit.
+function weekColumns(weeks) {
+  return weeks.map((week, i) => {
+    const named = startsMonth(week) || (i === 0 && !weeks.slice(1, 3).some(startsMonth));
+    return { key: week.weekStart, value: week.days, startsHere: true, label: named ? formatShortDate(week.weekStart).split(' ')[1] : null };
+  });
+}
+
 const NO_SESSIONS = [];
 
 // `warmups` is null until they've loaded.
@@ -68,6 +81,9 @@ export default function BoardStatsScreen({
     tally: faTally(problems, ticks),
     open: openProjects(problems, ticks, today),
     dusty: leastClimbedLately(problems, ticks, today),
+    use: boardUse(ticks, projectSessions, today),
+    spread: gradeSpread(problems),
+    setters: setters(problems),
   }), [problems, ticks, projectSessions, today]);
 
   return (
@@ -80,6 +96,15 @@ export default function BoardStatsScreen({
       <Section title="Crew board" note="all time">
         {stats.crew.length > 0 ? <CrewBoard rows={stats.crew} /> : <p style={{ margin: 0, padding: '10px 0', fontSize: 13, color: muted }}>No sends yet</p>}
       </Section>
+
+      {stats.use.days > 0 && (
+        <Section title="Board use" note={`days climbed each week · ${stats.use.days} so far`}>
+          <Columns
+            items={weekColumns(stats.use.weeks)}
+            summary={`Days climbed each week: ${stats.use.weeks.map((w) => `${formatShortDate(w.weekStart)}, ${w.days}`).join('; ')}`}
+          />
+        </Section>
+      )}
 
       {stats.fas.length > 0 && (
         <Section title="Latest FAs" note="first to send">
@@ -117,6 +142,23 @@ export default function BoardStatsScreen({
           {stats.dusty.map((p, i) => (
             <ProblemRow key={p.id} problem={p} first={i === 0} onOpen={onOpenProblem} meta={daysAgoLabel(p.daysAgo)} />
           ))}
+        </Section>
+      )}
+
+      {stats.spread.grades.length > 0 && (
+        <Section title="Grade spread" note={stats.spread.ungraded > 0 ? `problems at each grade · ${stats.spread.ungraded} ungraded` : 'problems at each grade'}>
+          <Columns
+            items={stats.spread.grades.map((g) => ({ key: g.grade, value: g.count, label: g.grade }))}
+            summary={`Problems at each grade: ${stats.spread.grades.map((g) => `${g.grade}, ${g.count}`).join('; ')}`}
+          />
+        </Section>
+      )}
+
+      {stats.setters.length > 0 && (
+        <Section title="Setters" note="problems on the board">
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 14px', fontSize: 13, color: '#c7c8cb', padding: '9px 0' }}>
+            {stats.setters.map((t) => <span key={t.name}>{t.name} <b style={{ color: '#EDEAE3' }}>{t.count}</b></span>)}
+          </div>
         </Section>
       )}
 
