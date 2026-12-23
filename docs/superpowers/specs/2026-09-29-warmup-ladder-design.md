@@ -80,7 +80,7 @@ wraps; New problem keeps its label.
 
 - On start, `rollLadder` fills the random slots. The header shows
   no back button (so a stray tap can't drop a session); the panel shows
-  `<climber> · <sent>/<total>` and an `End` button.
+  `<climber> · <sent>/<total>` and an `End warm-up` button.
 - Photo shows the current rung's holds.
 - Rungs show ✓ (sent), ▶ (current), ○ (to do). Random picks show `⟳`;
   tapping it re-rolls that rung only (excluding its current pick and every
@@ -92,7 +92,7 @@ wraps; New problem keeps its label.
 - Tapping any rung makes it current (skipping is allowed).
 - Skipped rungs ("No V2s on the board", "Problem removed") are shown greyed
   and never become current.
-- When every climbable rung is sent, or on `End`, the feel prompt
+- When every climbable rung is sent, or on `End warm-up`, the feel prompt
   appears: "Warm-up done · 4 / 6 — How did it feel? [Heavy] [Normal]
   [Strong]". Choosing one saves the session and returns to the Warm-up
   screen. The prompt also has "Discard" (no session saved; ticks already

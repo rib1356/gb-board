@@ -2431,7 +2431,7 @@ describe('App (warm-up session)', () => {
 
   it('ending part-way still asks for a feel and saves partial progress', async () => {
     const user = await startSession([{ grade: 'V1', problemId: 'p1' }, { grade: 'V2', problemId: 'p2' }]);
-    await user.click(screen.getByRole('button', { name: 'End' }));
+    await user.click(screen.getByRole('button', { name: 'End warm-up' }));
     await user.click(await screen.findByRole('button', { name: 'Weak' }));
     await waitFor(() => expect(createWarmupSession).toHaveBeenCalledWith('b1', expect.objectContaining({
       feel: 'heavy', problemIds: ['p1', 'p2'], sentIds: [],
@@ -2449,7 +2449,7 @@ describe('App (warm-up session)', () => {
 
   it('saves null notes when the box is empty or blank', async () => {
     const user = await startSession([{ grade: 'V1', problemId: 'p1' }]);
-    await user.click(screen.getByRole('button', { name: 'End' }));
+    await user.click(screen.getByRole('button', { name: 'End warm-up' }));
     await user.type(screen.getByRole('textbox', { name: 'Warm-up notes' }), '   ');
     await user.click(screen.getByRole('button', { name: 'OK' }));
     await waitFor(() => expect(createWarmupSession).toHaveBeenCalledWith('b1', expect.objectContaining({ notes: null })));
@@ -2457,22 +2457,22 @@ describe('App (warm-up session)', () => {
 
   it('keeps typed notes through Keep going', async () => {
     const user = await startSession([{ grade: 'V1', problemId: 'p1' }, { grade: 'V2', problemId: 'p2' }]);
-    await user.click(screen.getByRole('button', { name: 'End' }));
+    await user.click(screen.getByRole('button', { name: 'End warm-up' }));
     await user.type(screen.getByRole('textbox', { name: 'Warm-up notes' }), 'cold board');
     await user.click(screen.getByRole('button', { name: 'Keep going' }));
-    await user.click(screen.getByRole('button', { name: 'End' }));
+    await user.click(screen.getByRole('button', { name: 'End warm-up' }));
     expect(screen.getByRole('textbox', { name: 'Warm-up notes' })).toHaveValue('cold board');
   });
 
   it('does not focus the notes box when the card opens', async () => {
     const user = await startSession([{ grade: 'V1', problemId: 'p1' }]);
-    await user.click(screen.getByRole('button', { name: 'End' }));
+    await user.click(screen.getByRole('button', { name: 'End warm-up' }));
     expect(screen.getByRole('textbox', { name: 'Warm-up notes' })).not.toHaveFocus();
   });
 
   it('discarding saves no session', async () => {
     const user = await startSession([{ grade: 'V1', problemId: 'p1' }]);
-    await user.click(screen.getByRole('button', { name: 'End' }));
+    await user.click(screen.getByRole('button', { name: 'End warm-up' }));
     await user.click(await screen.findByRole('button', { name: 'Discard' }));
     expect(createWarmupSession).not.toHaveBeenCalled();
     expect(await screen.findByRole('button', { name: 'Start warm-up' })).toBeInTheDocument();

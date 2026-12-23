@@ -51,7 +51,13 @@ export default function WarmupRun({ rungs, problems, climberName, onFocus, onSen
     <div style={{ marginTop: 18 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
         <span style={{ fontSize: 14, fontWeight: 600 }}>{`${climberName} · ${sentIds.length}/${climbable}`}</span>
-        {!finishing && <button onClick={() => setFinishing(true)} style={linkButton}>End</button>}
+        {/* Outlined, so it's easy to find but Sent is still the main button. */}
+        {!finishing && (
+          <button onClick={() => setFinishing(true)} style={{
+            background: 'var(--card)', border: '1.5px solid var(--accent)', borderRadius: 8, color: '#EDEAE3',
+            padding: '9px 14px', fontSize: 14, fontWeight: 700, cursor: 'pointer',
+          }}>End warm-up</button>
+        )}
       </div>
 
       {finishing && (
