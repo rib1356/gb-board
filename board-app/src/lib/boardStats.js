@@ -1,6 +1,5 @@
 import { gradeNumber, gradeOf } from './problemList';
 import { firstSendIds } from './sends';
-import { countedVotes, starSummary } from './votes';
 import { addDays, daysBetween, localDate } from './dates';
 
 // Board-wide numbers for the stats screen. Each takes the live problems and
@@ -30,31 +29,58 @@ function groupByProblem(ticks) {
   return groups;
 }
 
-// month is YYYY-MM. Problems counts each problem once a day; New is first
-// sends that happened this month; Flashes is those logged as a flash.
-export function crewBoard(problems, ticks, month) {
+// Everything since the board began. Sends counts every one, warm-ups and
+// repeats too; Problems counts each problem once.
+// Sessions are days on the board: a send or a day working a project.
+export function crewBoard(problems, ticks, projectSessions) {
   const byId = new Map(problems.map((p) => [p.id, p]));
   const live = liveTicks(problems, ticks);
   const firsts = firstSendIds(live);
   const rows = new Map();
-  const counted = new Set();
+  const rowFor = (name) => {
+    if (!rows.has(name)) rows.set(name, { name, days: new Set(), sends: 0, sent: new Set(), flashes: 0, top: null });
+    return rows.get(name);
+  };
   for (const t of live) {
-    if (!t.sent_by || !t.sent_on.startsWith(`${month}-`)) continue;
-    if (!rows.has(t.sent_by)) rows.set(t.sent_by, { name: t.sent_by, problems: 0, newTicks: 0, flashes: 0, top: null });
-    const row = rows.get(t.sent_by);
-    const key = `${t.sent_by}|${t.problem_id}|${t.sent_on}`;
-    if (!counted.has(key)) {
-      counted.add(key);
-      row.problems += 1;
-    }
-    if (firsts.has(t.id)) {
-      row.newTicks += 1;
-      if (t.flash) row.flashes += 1;
-    }
+    if (!t.sent_by) continue;
+    const row = rowFor(t.sent_by);
+    row.days.add(t.sent_on);
+    row.sends += 1;
+    row.sent.add(t.problem_id);
+    if (firsts.has(t.id) && t.flash) row.flashes += 1;
     const grade = gradeNumber(gradeOf(byId.get(t.problem_id)));
     if (grade !== null && (row.top === null || grade > row.top)) row.top = grade;
   }
-  return [...rows.values()].sort((a, b) => b.newTicks - a.newTicks || b.problems - a.problems || a.name.localeCompare(b.name));
+  for (const s of projectSessions) {
+    if (byId.has(s.problem_id)) rowFor(s.climber).days.add(s.worked_on);
+  }
+  return [...rows.values()]
+    .map(({ name, days, sends, sent, flashes, top }) => ({ name, sessions: days.size, sends, problems: sent.size, flashes, top }))
+    .sort((a, b) => b.problems - a.problems || b.sessions - a.sessions || a.name.localeCompare(b.name));
+}
+
+// Every grade from V0 to the hardest set, empty ones included, as the gaps are
+// what's worth seeing.
+export function gradeSpread(problems) {
+  const numbers = problems.map((p) => gradeNumber(gradeOf(p)));
+  const graded = numbers.filter((n) => n !== null);
+  const grades = graded.length === 0 ? [] : Array.from({ length: Math.max(...graded) + 1 }, (_, n) => ({
+    grade: `V${n}`, count: graded.filter((g) => g === n).length,
+  }));
+  return { grades, ungraded: numbers.length - graded.length };
+}
+
+// Set by is typed in, so "Rob + Shawn" credits both, and "rob" is Rob.
+export function setters(problems) {
+  const rows = new Map();
+  for (const p of problems) {
+    const names = new Map((p.setter || '').split(/\s*(?:\+|&|,|\band\b)\s*/i).map((n) => n.trim()).filter(Boolean).map((n) => [n.toLowerCase(), n]));
+    for (const [key, name] of names) {
+      if (!rows.has(key)) rows.set(key, { name, count: 0 });
+      rows.get(key).count += 1;
+    }
+  }
+  return [...rows.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 }
 
 // The FA is the first send. If that was logged before climber names existed,
@@ -90,23 +116,16 @@ export function faTally(problems, ticks) {
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 }
 
-// Ascents are different climbers, not laps.
-export function classics(problems, ticks, votes, limit = 5) {
-  const groups = groupByProblem(liveTicks(problems, ticks));
-  const counted = countedVotes(votes, ticks);
-  return problems
-    .map((p) => ({ p, stars: starSummary(p, counted) }))
-    .filter(({ stars }) => stars)
-    .map(({ p, stars }) => ({ ...summary(p), rating: stars.average, legacy: stars.legacy, ascents: climbersOn(groups.get(p.id) || []).size }))
-    .sort((a, b) => b.rating - a.rating || b.ascents - a.ascents || a.name.localeCompare(b.name))
-    .slice(0, limit);
-}
+export const popularFrom = (today) => addDays(today, -29);
 
-// The last 30 days, today included.
-export function popularLately(problems, ticks, today, limit = 5) {
-  const from = addDays(today, -29);
+// The last 30 days, today included. Sends from a warm-up don't count, or the
+// warm-up would fill the list; the same problem climbed on another day does.
+export function popularLately(problems, ticks, warmups, today, limit = 5) {
+  const from = popularFrom(today);
+  const warmedUpOn = new Set(warmups.flatMap((w) => w.sent_ids.map((id) => `${id}|${w.climbed_by}|${w.done_on}`)));
   const byId = new Map(problems.map((p) => [p.id, p]));
-  const recent = liveTicks(problems, ticks).filter((t) => t.sent_on >= from && t.sent_on <= today);
+  const recent = liveTicks(problems, ticks).filter((t) => t.sent_on >= from && t.sent_on <= today
+    && !warmedUpOn.has(`${t.problem_id}|${t.sent_by}|${t.sent_on}`));
   return [...groupByProblem(recent)]
     .map(([id, list]) => ({ ...summary(byId.get(id)), climbers: climbersOn(list).size, sends: list.length, last: latestSend(list) }))
     .filter((p) => p.climbers > 0)

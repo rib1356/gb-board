@@ -33,6 +33,7 @@ import {
   saveVolumes,
   saveBoardName,
   listWarmupSessions,
+  listBoardWarmups,
   createWarmupSession,
   deleteWarmupSession,
   listHolds,
@@ -588,6 +589,18 @@ describe('listWarmupSessions', () => {
     expect(c.eq).toHaveBeenCalledWith('climbed_by', 'Rob');
     expect(c.order).toHaveBeenCalledWith('created_at', { ascending: false });
     expect(c.limit).toHaveBeenCalledWith(10);
+  });
+});
+
+describe('listBoardWarmups', () => {
+  it("gets everyone's warm-ups on the board since a date", async () => {
+    const rows = [{ climbed_by: 'Rob', done_on: '2026-10-02', sent_ids: ['p1'] }];
+    const c = chain({ data: rows, error: null });
+    c.gte ??= vi.fn(() => c);
+    mocks.supabase.from.mockReturnValue(c);
+    expect(await listBoardWarmups('b1', '2026-09-22')).toEqual(rows);
+    expect(c.eq).toHaveBeenCalledWith('board_id', 'b1');
+    expect(c.gte).toHaveBeenCalledWith('done_on', '2026-09-22');
   });
 });
 

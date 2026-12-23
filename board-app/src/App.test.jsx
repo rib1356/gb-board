@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act, within, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 vi.mock('./lib/board', () => ({
@@ -30,6 +30,7 @@ vi.mock('./lib/board', () => ({
   saveVolumes: vi.fn(),
   saveBoardName: vi.fn(),
   listWarmupSessions: vi.fn(),
+  listBoardWarmups: vi.fn(),
   createWarmupSession: vi.fn(),
   deleteWarmupSession: vi.fn(),
   listHolds: vi.fn(),
@@ -73,7 +74,7 @@ vi.mock('./lib/holdMap', async (importOriginal) => {
   return { ...real, mapSpots: vi.fn(real.mapSpots) };
 });
 
-import { getOrCreateBoard, listProblems, uploadBoardPhoto, uploadProblemMask, uploadMaskFile, moveProblem, saveAlignments, createProblem, deleteProblem, updateProblem, setProblemGrade, restoreProblem, listTicks, listBoardTicks, listBoardVotes, listBoardProjectSessions, addProjectSession, removeProjectSession, saveVote, createTick, deleteTick, listClimbers, createClimber, saveWarmup, saveVolumes, saveBoardName, listWarmupSessions, createWarmupSession, deleteWarmupSession, listHolds, addHold, deleteHold, listPhotoProblems } from './lib/board';
+import { getOrCreateBoard, listProblems, uploadBoardPhoto, uploadProblemMask, uploadMaskFile, moveProblem, saveAlignments, createProblem, deleteProblem, updateProblem, setProblemGrade, restoreProblem, listTicks, listBoardTicks, listBoardVotes, listBoardProjectSessions, addProjectSession, removeProjectSession, saveVote, createTick, deleteTick, listClimbers, createClimber, saveWarmup, saveVolumes, saveBoardName, listWarmupSessions, listBoardWarmups, createWarmupSession, deleteWarmupSession, listHolds, addHold, deleteHold, listPhotoProblems } from './lib/board';
 import { resizeFileToBlob } from './lib/image';
 import { warpMaskBlob } from './lib/warpImage';
 import { recolourImage } from './lib/recolourImage';
@@ -103,6 +104,7 @@ beforeEach(() => {
   removeProjectSession.mockResolvedValue(undefined);
   listClimbers.mockResolvedValue([]);
   listWarmupSessions.mockResolvedValue([]);
+  listBoardWarmups.mockResolvedValue([]);
   getTweaksSession.mockResolvedValue(null);
   listInjuries.mockResolvedValue([]);
   listCheckins.mockResolvedValue([]);
@@ -2009,15 +2011,31 @@ describe('App (board stats)', () => {
     return user;
   };
 
-  it("opens from the trophy button with this month's crew board, sorted by new ticks", async () => {
+  it("opens from the menu with the all time crew board, most problems first", async () => {
+    listBoardProjectSessions.mockResolvedValue([{ id: 's1', problem_id: 'p3', climber: 'Rob', worked_on: '2026-09-20' }]);
     await openStats();
     expect(screen.getByRole('heading', { name: 'Board stats' })).toBeInTheDocument();
     expect(screen.getByText('3 problems · 2 climbers')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'October crew board' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Crew board' })).toBeInTheDocument();
     const rows = within(screen.getByRole('table')).getAllByRole('row');
-    expect(rows.map((r) => r.textContent)).toEqual(['ClimberProblemsNewFlashesTop', 'Shawn221V5', 'Rob110V5']);
+    expect(rows.map((r) => r.textContent)).toEqual(['ClimberSessionsSendsProblemsFlashesTop', 'Shawn2221V5', 'Rob2110V5']);
     expect(screen.queryByText('No board photo yet')).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Heatmap' })).not.toBeInTheDocument();
+  });
+
+  it('keeps warm-up sends out of Popular lately, and still shows it if the warm-ups fail to load', async () => {
+    const rows = async () => (await screen.findByRole('heading', { name: 'Popular lately' })).closest('section').textContent;
+    listBoardWarmups.mockResolvedValue([{ climbed_by: 'Shawn', done_on: '2026-10-08', sent_ids: ['p2'] }]);
+    render(<App />);
+    await fromMenu(userEvent.setup(), 'Board stats');
+    expect(await rows()).toMatch(/Gaston Traverse/);
+    expect(await rows()).not.toMatch(/Crimpy Corner/);
+    expect(listBoardWarmups).toHaveBeenCalledWith('b1', '2026-09-22');
+    cleanup();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    listBoardWarmups.mockRejectedValue(new Error('offline'));
+    await openStats();
+    expect(await rows()).toMatch(/Crimpy Corner/);
   });
 
   it('shows the heatmap last, when problems are set on the current photo', async () => {
@@ -2038,20 +2056,12 @@ describe('App (board stats)', () => {
     expect(screen.queryByRole('heading', { name: 'Heatmap' })).toBeNull();
   });
 
-  it('shows the latest FAs, classics, popular lately and every open project with how long it has been open', async () => {
+  it('shows the latest FAs, popular lately and every open project with how long it has been open', async () => {
     await openStats();
     expect(screen.getByText('Most FAs')).toBeInTheDocument();
     expect(within(screen.getByRole('button', { name: /Crimpy Corner.*Shawn · 8 Oct/ })).getByText('V3')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Classics' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Popular lately' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Pinchin.*set by Rob.*open 34 days/ })).toBeInTheDocument();
-  });
-
-  it("ranks classics by the crew's average star vote, keeping the old rating where nobody has voted", async () => {
-    listBoardVotes.mockResolvedValue([{ id: 'v1', problem_id: 'p2', climber: 'Shawn', grade: null, stars: 3 }]);
-    await openStats();
-    expect(screen.getByRole('button', { name: /Crimpy Corner.*3\.0 stars/ })).toHaveTextContent('★ 3.0');
-    expect(screen.getByRole('button', { name: /Gaston Traverse.*5 stars/ })).toHaveTextContent('★ 5');
   });
 
   it('opens a problem from a row, and Back returns to Stats', async () => {
@@ -2062,12 +2072,19 @@ describe('App (board stats)', () => {
     expect(screen.getByRole('heading', { name: 'Board stats' })).toBeInTheDocument();
   });
 
-  it("says when nobody has sent anything yet this month, naming last month's top ticker", async () => {
-    vi.setSystemTime(new Date(2026, 10, 2, 12)); // 2 Nov
+  it('shows the grade spread, ungraded last, and who set what', async () => {
+    listProblems.mockResolvedValue([...PROBLEMS, { ...PROBLEMS[2], id: 'p4', name: 'Fresh One', grade: '' }]);
     await openStats();
-    expect(screen.getByText('No sends yet in November')).toBeInTheDocument();
-    expect(screen.getByText('Last month: Shawn ticked the most new problems (2)')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Problems at each grade: V0, 0; V1, 0; V2, 0; V3, 1; V4, 0; V5, 1; V6, 1; Ungraded, 1' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Setters' }).closest('section')).toHaveTextContent('Rob 3Shawn 1');
   });
+
+  it('says when nobody has sent anything yet', async () => {
+    listBoardTicks.mockResolvedValue([]);
+    await openStats();
+    expect(screen.getByText('No sends yet')).toBeInTheDocument();
+  });
+
   it('shows who got the FA on a problem, and when', async () => {
     render(<App />);
     const user = userEvent.setup();

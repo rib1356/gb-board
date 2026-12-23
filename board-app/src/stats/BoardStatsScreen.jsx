@@ -1,11 +1,12 @@
 import { useMemo } from 'react';
 import {
-  crewBoard, latestFAs, faTally, classics, popularLately, openProjects, leastClimbedLately, daysAgoLabel, openLabel,
+  crewBoard, latestFAs, faTally, popularLately, openProjects, leastClimbedLately, daysAgoLabel, openLabel,
+  gradeSpread, setters,
 } from '../lib/boardStats';
 import { problemsOnPhoto } from '../lib/heatmap';
+import Columns from './Columns';
 import Heatmap from './Heatmap';
 import ProblemRow from './ProblemRow';
-import { monthOf, previousMonth, nextMonth, monthName } from '../lib/dates';
 import { formatShortDate, sectionHeading } from '../ui';
 
 const muted = '#8b8d91';
@@ -24,13 +25,15 @@ function Section({ title, note, children }) {
   );
 }
 
+const COLUMNS = [['sessions', 'Sessions'], ['sends', 'Sends'], ['problems', 'Problems'], ['flashes', 'Flashes'], ['top', 'Top']];
+
 // The leader in each column is in bold; ties are all bold.
 function CrewBoard({ rows }) {
   const best = (key) => Math.max(...rows.map((r) => r[key] ?? -1));
-  const leads = { problems: best('problems'), newTicks: best('newTicks'), flashes: best('flashes'), top: best('top') };
+  const leads = Object.fromEntries(COLUMNS.map(([key]) => [key, best(key)]));
   const cell = (row, key, text) => {
     const lead = row[key] !== null && row[key] === leads[key] && (key === 'top' || leads[key] > 0);
-    return <td style={{ ...cellStyle, ...(lead && { color: '#EDEAE3', fontWeight: 700 }) }}>{text}</td>;
+    return <td key={key} style={{ ...cellStyle, ...(lead && { color: '#EDEAE3', fontWeight: 700 }) }}>{text}</td>;
   };
   const head = { fontSize: 10.5, color: muted, fontWeight: 600, textAlign: 'right', padding: '8px 0 6px' };
   return (
@@ -38,20 +41,14 @@ function CrewBoard({ rows }) {
       <thead>
         <tr>
           <th style={{ ...head, textAlign: 'left' }}>Climber</th>
-          <th style={head}>Problems</th>
-          <th style={head}>New</th>
-          <th style={head}>Flashes</th>
-          <th style={head}>Top</th>
+          {COLUMNS.map(([key, label]) => <th key={key} style={head}>{label}</th>)}
         </tr>
       </thead>
       <tbody>
         {rows.map((row) => (
           <tr key={row.name}>
             <td style={{ ...cellStyle, textAlign: 'left', color: '#EDEAE3', fontWeight: 600 }}>{row.name}</td>
-            {cell(row, 'problems', row.problems)}
-            {cell(row, 'newTicks', row.newTicks)}
-            {cell(row, 'flashes', row.flashes)}
-            {cell(row, 'top', row.top === null ? '–' : `V${row.top}`)}
+            {COLUMNS.map(([key]) => cell(row, key, key !== 'top' ? row[key] : row.top === null ? '–' : `V${row.top}`))}
           </tr>
         ))}
       </tbody>
@@ -59,21 +56,25 @@ function CrewBoard({ rows }) {
   );
 }
 
+const NO_SESSIONS = [];
+
+// `warmups` is null until they've loaded.
 export default function BoardStatsScreen({
-  problems, ticks, climberCount, today, votes, photoUrl, onOpenProblem,
+  problems, ticks, projectSessions = NO_SESSIONS, warmups = null, climberCount, today, photoUrl, onOpenProblem,
   outlines = [], pickedPoint = null, onPickPoint, onSplitHold, onMapHolds, holdsLoaded = true,
 }) {
-  const month = monthOf(today);
+  const popular = useMemo(() => (warmups ? popularLately(problems, ticks, warmups, today) : []), [problems, ticks, warmups, today]);
   const stats = useMemo(() => ({
-    crew: crewBoard(problems, ticks, month),
-    lastMonthTop: crewBoard(problems, ticks, previousMonth(month)).find((r) => r.newTicks > 0) || null,
+    crew: crewBoard(problems, ticks, projectSessions),
     fas: latestFAs(problems, ticks),
     tally: faTally(problems, ticks),
-    classics: classics(problems, ticks, votes),
-    popular: popularLately(problems, ticks, today),
     open: openProjects(problems, ticks, today),
     dusty: leastClimbedLately(problems, ticks, today),
-  }), [problems, ticks, votes, month, today]);
+    spread: gradeSpread(problems),
+    setters: setters(problems),
+  }), [problems, ticks, projectSessions, today]);
+  const spread = stats.spread.grades.map((g) => ({ key: g.grade, value: g.count, label: g.grade }));
+  if (stats.spread.ungraded > 0) spread.push({ key: 'Ungraded', value: stats.spread.ungraded, label: 'None', plain: true });
 
   return (
     <div style={{ marginTop: 18 }}>
@@ -82,18 +83,15 @@ export default function BoardStatsScreen({
         {`${count(problems.length, 'problem')} · ${count(climberCount, 'climber')}`}
       </p>
 
-      <Section title={`${monthName(month)} crew board`} note={`resets ${formatShortDate(`${nextMonth(month)}-01`)}`}>
-        {stats.crew.length > 0 ? <CrewBoard rows={stats.crew} /> : (
-          <div style={{ padding: '10px 0', fontSize: 13, color: muted }}>
-            <p style={{ margin: 0 }}>{`No sends yet in ${monthName(month)}`}</p>
-            {stats.lastMonthTop && (
-              <p style={{ margin: '4px 0 0' }}>
-                {`Last month: ${stats.lastMonthTop.name} ticked the most new problems (${stats.lastMonthTop.newTicks})`}
-              </p>
-            )}
-          </div>
-        )}
+      <Section title="Crew board" note="all time">
+        {stats.crew.length > 0 ? <CrewBoard rows={stats.crew} /> : <p style={{ margin: 0, padding: '10px 0', fontSize: 13, color: muted }}>No sends yet</p>}
       </Section>
+
+      {spread.length > 0 && (
+        <Section title="Grade spread" note="problems at each grade">
+          <Columns items={spread} summary={`Problems at each grade: ${spread.map((g) => `${g.key}, ${g.value}`).join('; ')}`} />
+        </Section>
+      )}
 
       {stats.fas.length > 0 && (
         <Section title="Latest FAs" note="first to send">
@@ -107,20 +105,9 @@ export default function BoardStatsScreen({
         </Section>
       )}
 
-      {stats.classics.length > 0 && (
-        <Section title="Classics" note="best rated, then most ascents">
-          {stats.classics.map((p, i) => (
-            <ProblemRow
-              key={p.id} problem={p} first={i === 0} onOpen={onOpenProblem} meta={count(p.ascents, 'ascent')}
-              extra={<span aria-label={`${p.legacy ? p.rating : p.rating.toFixed(1)} stars`} style={{ color: '#C9A227', fontSize: 11, whiteSpace: 'nowrap' }}>{`★ ${p.legacy ? p.rating : p.rating.toFixed(1)}`}</span>}
-            />
-          ))}
-        </Section>
-      )}
-
-      {stats.popular.length > 0 && (
-        <Section title="Popular lately" note="last 30 days">
-          {stats.popular.map((p, i) => (
+      {popular.length > 0 && (
+        <Section title="Popular lately" note="last 30 days, not warm-ups">
+          {popular.map((p, i) => (
             <ProblemRow key={p.id} problem={p} first={i === 0} onOpen={onOpenProblem} meta={count(p.climbers, 'climber')} />
           ))}
         </Section>
@@ -142,6 +129,14 @@ export default function BoardStatsScreen({
           {stats.dusty.map((p, i) => (
             <ProblemRow key={p.id} problem={p} first={i === 0} onOpen={onOpenProblem} meta={daysAgoLabel(p.daysAgo)} />
           ))}
+        </Section>
+      )}
+
+      {stats.setters.length > 0 && (
+        <Section title="Setters" note="problems on the board">
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 14px', fontSize: 13, color: '#c7c8cb', padding: '9px 0' }}>
+            {stats.setters.map((t) => <span key={t.name}>{t.name} <b style={{ color: '#EDEAE3' }}>{t.count}</b></span>)}
+          </div>
         </Section>
       )}
 

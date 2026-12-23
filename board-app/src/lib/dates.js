@@ -31,16 +31,3 @@ export function weekStartOf(date) {
 export function monthOf(date) {
   return date.slice(0, 7);
 }
-
-function shiftMonth(month, by) {
-  const [year, m] = month.split('-').map(Number);
-  const index = year * 12 + (m - 1) + by;
-  return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, '0')}`;
-}
-
-export const previousMonth = (month) => shiftMonth(month, -1);
-export const nextMonth = (month) => shiftMonth(month, 1);
-
-export function monthName(month) {
-  return new Date(`${month}-01T00:00:00Z`).toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' });
-}

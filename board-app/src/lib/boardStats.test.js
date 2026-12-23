@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  crewBoard, firstAscents, latestFAs, faTally, classics, popularLately, openProjects, leastClimbedLately,
+  crewBoard, firstAscents, gradeSpread, setters, latestFAs, faTally, popularLately, openProjects, leastClimbedLately,
   daysAgoLabel, openLabel,
 } from './boardStats';
 
@@ -9,37 +9,22 @@ const T = (id, problemId, sentBy, sentOn, extra = {}) => ({
   id, problem_id: problemId, sent_by: sentBy, sent_on: sentOn, created_at: `${sentOn}T18:00:00Z`, flash: false, ...extra,
 });
 
-describe('crewBoard', () => {
-  const PROBLEMS = [P('p1', 'Gaston Traverse', 'V5'), P('p2', 'Crimpy Corner', 'V3'), P('p3', 'Jug Haul', 'V2')];
+describe('gradeSpread', () => {
+  it('counts problems at every grade up to the hardest, gaps included', () => {
+    expect(gradeSpread([P('p1', 'A', 'V1'), P('p2', 'B', 'V3'), P('p3', 'C', 'V3'), P('p4', 'D', '')])).toEqual({
+      grades: [{ grade: 'V0', count: 0 }, { grade: 'V1', count: 1 }, { grade: 'V2', count: 0 }, { grade: 'V3', count: 2 }],
+      ungraded: 1,
+    });
+    expect(gradeSpread([P('p1', 'A', '')])).toEqual({ grades: [], ungraded: 1 });
+  });
+});
 
-  it("counts this month's problems once a day, new ticks, flashed new ticks and the hardest send", () => {
-    const ticks = [
-      T('t1', 'p1', 'Rob', '2026-09-28'), // last month: Rob's first send of p1
-      T('t2', 'p1', 'Rob', '2026-10-02', { flash: true }), // a repeat -- its flash doesn't count
-      T('t3', 'p1', 'Rob', '2026-10-02', { created_at: '2026-10-02T19:00:00Z' }), // same day, counted once
-      T('t4', 'p2', 'Rob', '2026-10-03', { flash: true }),
-      T('t5', 'p3', 'Shawn', '2026-10-05'),
-      T('t6', 'p2', 'Shawn', '2026-10-06'),
-      T('t7', 'p1', 'Shawn', '2026-10-06'),
-      T('t8', 'p3', null, '2026-10-07'), // no name, so nobody's
-    ];
-    expect(crewBoard(PROBLEMS, ticks, '2026-10')).toEqual([
-      { name: 'Shawn', problems: 3, newTicks: 3, flashes: 0, top: 5 },
-      { name: 'Rob', problems: 2, newTicks: 1, flashes: 1, top: 5 },
+describe('setters', () => {
+  it('credits everyone who set a problem, however it was typed', () => {
+    const by = (...names) => names.map((setter, i) => P(`p${i}`, 'x', 'V1', { setter }));
+    expect(setters(by('Rob', 'Rob + Shawn', 'shawn & Rob', 'Sandy', 'Rob and Will', null, ''))).toEqual([
+      { name: 'Rob', count: 4 }, { name: 'Shawn', count: 2 }, { name: 'Sandy', count: 1 }, { name: 'Will', count: 1 },
     ]);
-  });
-
-  it('breaks a tie on new ticks by problems, then by name', () => {
-    const ticks = [
-      T('t1', 'p1', 'Bob', '2026-10-01'), T('t2', 'p1', 'Bob', '2026-10-02'),
-      T('t3', 'p2', 'Alice', '2026-10-01'),
-      T('t4', 'p3', 'Cara', '2026-10-01'),
-    ];
-    expect(crewBoard(PROBLEMS, ticks, '2026-10').map((r) => r.name)).toEqual(['Bob', 'Alice', 'Cara']);
-  });
-
-  it('is empty for a month with no named sends', () => {
-    expect(crewBoard(PROBLEMS, [T('t1', 'p1', 'Rob', '2026-10-02')], '2026-11')).toEqual([]);
   });
 });
 
@@ -91,29 +76,21 @@ describe('latestFAs and faTally', () => {
   });
 });
 
-describe('classics', () => {
-  it('ranks rated problems by stars, then by different climbers, then by name', () => {
-    const PROBLEMS = [
-      P('p1', 'Zed', 'V5', { rating: 5 }), P('p2', 'Alpha', 'V4', { rating: 5 }),
-      P('p3', 'Mid', 'V3', { rating: 4 }), P('p4', 'Unrated', 'V2'),
-    ];
-    const ticks = [T('t1', 'p1', 'Rob', '2026-09-01'), T('t2', 'p1', 'Rob', '2026-09-02'), T('t3', 'p1', 'Shawn', '2026-09-03'), T('t4', 'p4', 'Rob', '2026-09-03')];
-    expect(classics(PROBLEMS, ticks, [])).toEqual([
-      { id: 'p1', name: 'Zed', grade: 'V5', rating: 5, legacy: true, ascents: 2 },
-      { id: 'p2', name: 'Alpha', grade: 'V4', rating: 5, legacy: true, ascents: 0 },
-      { id: 'p3', name: 'Mid', grade: 'V3', rating: 4, legacy: true, ascents: 0 },
-    ]);
-  });
+describe('crewBoard', () => {
+  const PROBLEMS = [P('p1', 'A', 'V5'), P('p2', 'B', 'V3')];
 
-  it('ranks by the average of counted votes, falling back to the old rating', () => {
-    const PROBLEMS = [P('p1', 'Old Five', 'V5', { rating: 5 }), P('p2', 'Voted Up', 'V4'), P('p3', 'Voted Down', 'V3', { rating: 5 })];
-    const ticks = [T('t1', 'p2', 'Rob', '2026-10-01'), T('t2', 'p2', 'Shawn', '2026-10-02'), T('t3', 'p3', 'Rob', '2026-10-03')];
-    const vote = (problemId, climber, stars) => ({ id: `${problemId}${climber}`, problem_id: problemId, climber, grade: null, stars });
-    const votes = [vote('p2', 'Rob', 4), vote('p2', 'Shawn', 5), vote('p3', 'Rob', 3), vote('p1', 'Nobody', 1)];
-    expect(classics(PROBLEMS, ticks, votes)).toEqual([
-      { id: 'p1', name: 'Old Five', grade: 'V5', rating: 5, legacy: true, ascents: 0 },
-      { id: 'p2', name: 'Voted Up', grade: 'V4', rating: 4.5, legacy: false, ascents: 2 },
-      { id: 'p3', name: 'Voted Down', grade: 'V3', rating: 3, legacy: false, ascents: 1 },
+  it('counts every send, each problem once, first-go flashes, the hardest send, and days on the board', () => {
+    const ticks = [
+      T('t1', 'p1', 'Rob', '2026-08-28', { flash: true }), T('t2', 'p1', 'Rob', '2026-10-02'), T('t3', 'p1', 'Rob', '2026-10-03'),
+      T('t4', 'p1', 'Shawn', '2026-10-02'), T('t5', 'p2', 'Shawn', '2026-10-02'),
+      T('t6', 'gone', 'Rob', '2026-10-09'), T('t7', 'p2', null, '2026-10-09'),
+    ];
+    const worked = (problemId, climber, on) => ({ problem_id: problemId, climber, worked_on: on });
+    const sessions = [worked('p2', 'Rob', '2026-10-03'), worked('p2', 'Rob', '2026-10-05'), worked('p2', 'Emily', '2026-10-05'), worked('gone', 'Will', '2026-10-05')];
+    expect(crewBoard(PROBLEMS, ticks, sessions)).toEqual([
+      { name: 'Shawn', sessions: 1, sends: 2, problems: 2, flashes: 0, top: 5 },
+      { name: 'Rob', sessions: 4, sends: 3, problems: 1, flashes: 1, top: 5 },
+      { name: 'Emily', sessions: 1, sends: 0, problems: 0, flashes: 0, top: null },
     ]);
   });
 });
@@ -128,9 +105,20 @@ describe('popularLately', () => {
       T('t6', 'p4', 'Rob', '2026-09-21'), T('t7', 'p4', 'Shawn', '2026-09-20'), // too long ago
       T('t8', 'p4', null, '2026-10-20'), // no name -- not a climber
     ];
-    expect(popularLately(PROBLEMS, ticks, '2026-10-21').map((p) => [p.name, p.climbers])).toEqual([
+    expect(popularLately(PROBLEMS, ticks, [], '2026-10-21').map((p) => [p.name, p.climbers])).toEqual([
       ['A', 2], ['B', 1], ['C', 1],
     ]);
+  });
+
+  it("leaves out sends from that climber's warm-up, but not the same problem on another day", () => {
+    const PROBLEMS = [P('p1', 'Warm-up', 'V1'), P('p2', 'Proper', 'V4')];
+    const ticks = [
+      T('t1', 'p1', 'Rob', '2026-10-20'), T('t2', 'p1', 'Rob', '2026-10-21'), T('t3', 'p1', 'Shawn', '2026-10-18'),
+      T('t4', 'p2', 'Rob', '2026-10-20'), T('t5', 'p2', 'Shawn', '2026-10-20'),
+    ];
+    const warmup = (climber, on) => ({ climbed_by: climber, done_on: on, sent_ids: ['p1'] });
+    const list = popularLately(PROBLEMS, ticks, [warmup('Rob', '2026-10-20'), warmup('Rob', '2026-10-21')], '2026-10-21');
+    expect(list.map((p) => [p.name, p.climbers])).toEqual([['Proper', 2], ['Warm-up', 1]]);
   });
 });
 
@@ -189,7 +177,7 @@ describe('provisional grades', () => {
     P('p3', 'Real Three', 'V3', { shownGrade: 'V3', gradeProvisional: false }),
   ];
   it('counts a provisional grade as the crew board top and in summaries', () => {
-    const [row] = crewBoard(PROBLEMS, [T('t1', 'p1', 'Rob', '2026-10-02'), T('t2', 'p3', 'Rob', '2026-10-03')], '2026-10');
+    const [row] = crewBoard(PROBLEMS, [T('t1', 'p1', 'Rob', '2026-10-02'), T('t2', 'p3', 'Rob', '2026-10-03')], []);
     expect(row.top).toBe(5);
     const open = openProjects(PROBLEMS, [], '2026-10-21');
     expect(open.map((p) => p.name).indexOf('Real Three')).toBe(2);

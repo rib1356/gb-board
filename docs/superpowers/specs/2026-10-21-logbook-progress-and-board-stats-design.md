@@ -152,28 +152,30 @@ Title "Board stats", with the subtitle "48 problems · 5 climbers". It works
 whether or not a climber is picked. Every problem row opens that problem, and
 Back returns here ("‹ Stats") at the same scroll position.
 
-1. **{Month} crew board** ("resets 1 Nov" on the right)
-   - A table with the columns Climber · Problems · New · Flashes · Top. It
-     includes everyone with a named send this calendar month.
-   - **Problems:** problems sent this month, each counted once per day, so
-     the same problem on two days counts twice.
-   - **New:** their first sends that happened this month.
-   - **Flashes:** their flashed first sends this month.
-   - **Top:** their hardest graded send this month.
-   - Sorted by New, then Problems, then name. The leader in each column is
+1. **Crew board** ("all time") — changed 2026-12-23, was one month at a time
+   - Climber · Sessions · Sends · Problems · Flashes · Top, for problems still on
+     the board. Everyone with a named send or a project session.
+   - **Sessions:** days with a send, or a day working a project.
+   - **Sends:** every send, repeats and warm-ups included.
+   - **Problems:** different problems sent.
+   - **Flashes:** their flashed first sends. **Top:** their hardest graded send.
+   - Sorted by Problems, then Sessions, then name. The leader in each column is
      bold, and ties are all bold.
-   - Empty state: "No sends yet in November", plus "Last month: Shawn ticked
-     the most new problems (20)" if last month had any.
+   Added 2026-12-23, between the other sections:
+   - **Grade spread**, after the crew board: problems at each grade up to
+     the hardest set, empty grades included, then a grey bar
+     for ungraded ones.
+   - **Setters**, after Least climbed lately: problems each person set. "Rob + Shawn" credits both.
 2. **Latest FAs** ("first to send")
    - The 5 most recent FAs: grade, name, "Rob · 20 Oct".
    - A **Most FAs** tally underneath: every climber with an FA, most first.
-3. **Classics** ("best rated, then most ascents")
-   - Rated problems, sorted by stars, then ascents (different climbers), then
-     name. Top 5.
-   - Each row shows grade, name, stars and "4 ascents".
-4. **Popular lately** ("last 30 days")
+3. **Classics** — removed 2026-12-23. With a small crew the ratings settle, so
+   the list barely changed. Least climbed lately does the job of what to go back to.
+4. **Popular lately** ("last 30 days, not warm-ups") — changed 2026-12-23
    - Problems sorted by how many different climbers sent them in the last 30
      days, then by sends, then by the latest send. Top 5.
+   - Sends from a climber's saved warm-up that day don't count: they were 244 of
+     416 sends, and filled the list. If the warm-ups can't be loaded, they count.
    - Each row shows "3 climbers". The section is hidden if nothing was sent
      in that window.
 5. **No FA yet** ("9 open projects")

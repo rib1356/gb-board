@@ -4,7 +4,7 @@ import { BOARD_OWNER, INJURY_LOG } from './lib/boardConfig';
 import { boardTitle, nameToSave } from './lib/boardName';
 import { HOLD_COLORS, USUAL_HOLDS, loadHoldStyle, saveHoldStyle } from './lib/holdStyle';
 import { applyColours, loadColours, resetColours, saveColours } from './lib/colours';
-import { getOrCreateBoard, listProblems, uploadBoardPhoto, uploadProblemMask, createProblem, deleteProblem, updateProblem, setProblemGrade, restoreProblem, listTicks, listBoardTicks, listBoardVotes, listBoardProjectSessions, addProjectSession, removeProjectSession, saveVote, createTick, deleteTick, listClimbers, createClimber, listWarmupSessions, saveWarmup, saveVolumes, saveBoardName, createWarmupSession, deleteWarmupSession, uploadMaskFile, moveProblem, saveAlignments, listHolds, addHold, deleteHold, listPhotoProblems } from './lib/board';
+import { getOrCreateBoard, listProblems, uploadBoardPhoto, uploadProblemMask, createProblem, deleteProblem, updateProblem, setProblemGrade, restoreProblem, listTicks, listBoardTicks, listBoardVotes, listBoardProjectSessions, addProjectSession, removeProjectSession, saveVote, createTick, deleteTick, listClimbers, createClimber, listWarmupSessions, listBoardWarmups, saveWarmup, saveVolumes, saveBoardName, createWarmupSession, deleteWarmupSession, uploadMaskFile, moveProblem, saveAlignments, listHolds, addHold, deleteHold, listPhotoProblems } from './lib/board';
 import { outlinesForSavedHolds, splitOutline } from './lib/holdMap';
 import { maskToOutline } from './lib/outline';
 import { mapHolds } from './lib/mapHolds';
@@ -19,7 +19,7 @@ import { sentProblemIds, firstSendIds } from './lib/sends';
 import { countedVotes, starSummary, gradeVoteCounts, gradeChoices, gradeVoteLabel, voteFor, replaceVote, withShownGrades, provisionalGrade } from './lib/votes';
 import VotePicker from './votes/VotePicker';
 import { inputStyle, sectionHeading, formatShortDate, projectBlue } from './ui';
-import { firstAscents } from './lib/boardStats';
+import { firstAscents, popularFrom } from './lib/boardStats';
 import HoldHighlight from './HoldHighlight';
 import { ChalkRing, FaceShape, PinnedFace, VolumeMarks } from './HoldOverlays';
 import { isPinned, faceListLines, setFace, facesOnPhoto, faceHold, upgradeVolumes } from './lib/volumes';
@@ -228,6 +228,7 @@ export default function App() {
   const [boardTicks, setBoardTicks] = useState([]);
   // Every climber's project sessions; each view filters to whoever is picked.
   const [projectSessions, setProjectSessions] = useState([]);
+  const [boardWarmups, setBoardWarmups] = useState(null); // for Board stats; null until loaded
   // Problems with a Worked save in flight. A ref, not state, so a fast double
   // tap can't slip in before a re-render; per problem, so a stalled save on one
   // doesn't swallow taps on another.
@@ -296,6 +297,19 @@ export default function App() {
     // Leaving a photo drops its outlines and any hold picked on it.
     return () => { cancelled = true; holdsPhotoRef.current = null; setHoldOutlines(null); setStatsPick(null); };
   }, [board?.id, board?.photo_url]);
+
+  useEffect(() => {
+    if (view !== 'stats' || !board?.id) return undefined;
+    let cancelled = false;
+    listBoardWarmups(board.id, popularFrom(localDate()))
+      .then((rows) => { if (!cancelled) setBoardWarmups(rows); })
+      .catch((err) => {
+        console.error('Could not load the warm-ups:', err);
+        // Popular lately still shows, with warm-ups counted.
+        if (!cancelled) setBoardWarmups((prev) => prev ?? []);
+      });
+    return () => { cancelled = true; };
+  }, [view, board?.id]);
 
   useEffect(() => {
     if (view !== 'stats') return undefined;
@@ -1973,9 +1987,10 @@ export default function App() {
           <BoardStatsScreen
             problems={shownProblems}
             ticks={boardTicks}
+            projectSessions={projectSessions}
+            warmups={boardWarmups}
             climberCount={climbers.length}
             today={localDate()}
-            votes={boardVotes}
             photoUrl={board?.photo_url ?? null}
             onOpenProblem={(problemId) => openProblem(problemId, 'stats')}
             outlines={holdOutlines ?? NO_OUTLINES}
